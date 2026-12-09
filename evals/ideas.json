@@ -1,0 +1,14 @@
+[
+  {"id": "dog-walkers", "idea": "A marketplace connecting dog walkers with owners, with live GPS tracking and in-app payments, charging a 15% commission."},
+  {"id": "surplus-food", "idea": "An app selling restaurants' end-of-day leftover food as discounted surprise bags to students, with a 20% fee."},
+  {"id": "b2b-invoice-ai", "idea": "An AI tool that reads supplier invoices from email and auto-codes them into accounting software for small businesses, $49/month."},
+  {"id": "ai-tutor", "idea": "A WhatsApp-based AI maths tutor for high-school students in North Africa, free tier plus a $3/month premium plan."},
+  {"id": "ev-charging", "idea": "A network of home EV chargers owners can rent out to neighbours, with a booking app and 10% platform fee."},
+  {"id": "remote-pairing", "idea": "A platform that matches junior developers with senior mentors for paid 1:1 pair-programming sessions."},
+  {"id": "carbon-dashboard", "idea": "A SaaS carbon-footprint dashboard for SMEs that connects to accounting data and generates compliance reports, from $199/month."},
+  {"id": "pet-insurance", "idea": "Usage-based pet insurance priced from a smart collar's activity data."},
+  {"id": "voice-notes-crm", "idea": "A CRM for freelancers where you just speak notes after a client call and the app extracts tasks, follow-ups and invoices."},
+  {"id": "space-tourism", "idea": "Bookable stratospheric balloon flights for tourists, 6 passengers per flight at $15,000 each."},
+  {"id": "local-news", "idea": "A paid newsletter network of hyperlocal news in mid-size cities, written by freelancers and edited with AI assistance."},
+  {"id": "ai-legal-bot", "idea": "A chatbot that drafts and reviews rental contracts for tenants and tells them which clauses are illegal in their country."}
+]

@@ -17,6 +17,7 @@ from langgraph.types import Send
 
 from app.a2a_client import AgentGateway, CardInfo
 from app.repo import DebateRepo
+from experts_shared.prompt_store import get_prompt_text
 from experts_shared.schemas import Selection, Verdict
 from experts_shared.tracing import build_run_config
 
@@ -45,28 +46,31 @@ class Deps:
     agent_timeout: float = 30.0
 
 
-SELECT_PROMPT = ChatPromptTemplate.from_messages(
-    [
-        (
-            "system",
-            "You moderate an expert panel. Choose the 2-5 experts whose skills are relevant to "
-            "the idea. Only choose from the listed experts.\n\nExperts:\n{experts}",
-        ),
-        ("human", "Idea:\n{idea}"),
-    ]
+SELECT_SYSTEM = (
+    "You moderate an expert panel. Choose the 2-5 experts whose skills are relevant to "
+    "the idea. Only choose from the listed experts.\n\nExperts:\n{experts}"
 )
+SYNTH_SYSTEM = (
+    "You are the moderator. Given the experts' positions across all rounds, produce a "
+    "final recommendation (max 120 words), a confidence in [0,1], and a short summary of "
+    "the main dissent. {missing}"
+)
+MODERATOR_PROMPT_DEFAULTS = {
+    "moderator-select-system": SELECT_SYSTEM,
+    "moderator-synth-system": SYNTH_SYSTEM,
+}
 
-SYNTH_PROMPT = ChatPromptTemplate.from_messages(
-    [
-        (
-            "system",
-            "You are the moderator. Given the experts' positions across all rounds, produce a "
-            "final recommendation (max 120 words), a confidence in [0,1], and a short summary of "
-            "the main dissent. {missing}",
-        ),
-        ("human", "Idea:\n{idea}\n\nDebate:\n{transcript}"),
-    ]
-)
+
+def select_prompt() -> ChatPromptTemplate:
+    sys = get_prompt_text("moderator-select-system", SELECT_SYSTEM)
+    return ChatPromptTemplate.from_messages([("system", sys), ("human", "Idea:\n{idea}")])
+
+
+def synth_prompt() -> ChatPromptTemplate:
+    sys = get_prompt_text("moderator-synth-system", SYNTH_SYSTEM)
+    return ChatPromptTemplate.from_messages(
+        [("system", sys), ("human", "Idea:\n{idea}\n\nDebate:\n{transcript}")]
+    )
 
 
 def build_graph(deps: Deps, checkpointer: Any = None):
@@ -89,7 +93,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             raise RuntimeError("no agents reachable")
 
         experts = "\n".join(f"- {n}: {c.describe()}" for n, c in candidates.items())
-        chain = SELECT_PROMPT | deps.llm.with_structured_output(Selection)
+        chain = select_prompt() | deps.llm.with_structured_output(Selection)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="select_agents")
         try:
             sel: Selection = await chain.ainvoke({"experts": experts, "idea": state["idea"]}, cfg)
@@ -173,7 +177,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             if missing
             else ""
         )
-        chain = SYNTH_PROMPT | deps.llm.with_structured_output(Verdict)
+        chain = synth_prompt() | deps.llm.with_structured_output(Verdict)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="synthesize")
         v: Verdict = await chain.ainvoke(
             {"idea": state["idea"], "transcript": "\n".join(lines), "missing": note}, cfg

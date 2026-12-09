@@ -7,6 +7,7 @@ from typing import Any
 
 from app.events import EventBus
 from app.graph import Deps, build_graph
+from app.scoring import compute_scores, publish_scores
 from experts_shared.tracing import build_run_config
 
 log = logging.getLogger(__name__)
@@ -51,12 +52,19 @@ class DebateRunner:
         cfg = build_run_config(debate_id=did, run_name="debate")
         cfg["configurable"] = {"thread_id": did}  # checkpoint key
         status, error = "completed", None
+        results: list[dict[str, Any]] = []
+        verdict: dict[str, Any] | None = None
         try:
             # input=None tells LangGraph to continue from the last checkpoint of this thread
             initial = None if resume else {"debate_id": did, "idea": idea, "links": links}
             async for chunk in self.graph.astream(initial, cfg, stream_mode="updates"):
                 for node, update in chunk.items():
                     self.bus.publish(did, _describe(node, update))
+                    if node == "call_agent":
+                        results.extend((update or {}).get("results", []))
+                    elif node == "synthesize":
+                        verdict = (update or {}).get("verdict")
+            publish_scores(did, compute_scores(results, verdict))
         except Exception as exc:
             log.exception("debate failed", extra={"debate_id": did})
             status, error = "failed", repr(exc)[:500]

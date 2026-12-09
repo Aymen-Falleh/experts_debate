@@ -2,6 +2,8 @@
 
 from langchain_core.prompts import ChatPromptTemplate
 
+from experts_shared.prompt_store import get_prompt_text
+
 STYLE_RULES = """\
 Be maximally informative per word. Lead with your position, back it with 1-2 concrete reasons.
 No throat-clearing, no restating the idea, no filler ("great idea", "I think that").
@@ -10,23 +12,20 @@ Hard limits: {word_limit} words for `summary`."""
 POSITION_WORD_LIMIT = 120
 REBUTTAL_WORD_LIMIT = 80
 
-_TEMPLATE = ChatPromptTemplate.from_messages(
-    [
-        (
-            "system",
-            "You are the {role} expert on a panel evaluating a startup idea.\n{focus}\n\n"
-            + STYLE_RULES,
-        ),
-        (
-            "human",
-            "Idea:\n{idea}\n\n{context}Give your position.",
-        ),
-    ]
+EXPERT_SYSTEM_DEFAULT = (
+    "You are the {role} expert on a panel evaluating a startup idea.\n{focus}\n\n" + STYLE_RULES
 )
+
+# name -> local default; synced to Langfuse by evals/sync_prompts.py
+PROMPT_DEFAULTS: dict[str, str] = {"expert-system": EXPERT_SYSTEM_DEFAULT}
 
 
 def build_prompt(*, rebuttal: bool) -> ChatPromptTemplate:
-    return _TEMPLATE.partial(
+    system = get_prompt_text("expert-system", EXPERT_SYSTEM_DEFAULT)
+    template = ChatPromptTemplate.from_messages(
+        [("system", system), ("human", "Idea:\n{idea}\n\n{context}Give your position.")]
+    )
+    return template.partial(
         word_limit=REBUTTAL_WORD_LIMIT if rebuttal else POSITION_WORD_LIMIT,
     )
 
