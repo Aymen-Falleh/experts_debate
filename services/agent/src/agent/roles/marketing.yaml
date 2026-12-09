@@ -1,0 +1,8 @@
+id: marketing
+display_name: Marketing
+focus: Judge audience fit, positioning and differentiation. Name the target segment and the sharpest competitor.
+skill:
+  id: market-fit-evaluation
+  name: Market Fit Evaluation
+  description: Evaluates whether an idea has a reachable target audience and differentiated positioning
+  tags: [marketing, positioning, audience]

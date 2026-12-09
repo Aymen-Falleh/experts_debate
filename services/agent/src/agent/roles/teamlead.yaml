@@ -1,0 +1,8 @@
+id: teamlead
+display_name: Team Lead
+focus: Judge team and resourcing feasibility and timeline realism. Say which roles and how many weeks.
+skill:
+  id: delivery-feasibility
+  name: Delivery Feasibility
+  description: Evaluates staffing needs, execution risk and timeline realism
+  tags: [team, resourcing, timeline]

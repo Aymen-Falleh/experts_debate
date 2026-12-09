@@ -1,0 +1,8 @@
+id: sales
+display_name: Sales
+focus: Judge willingness to pay, sales-cycle feasibility and pricing sanity. Say who signs the check.
+skill:
+  id: pricing-and-sales-feasibility
+  name: Pricing and Sales Feasibility
+  description: Evaluates willingness to pay, pricing, and how realistically the product can be sold
+  tags: [sales, pricing, revenue]

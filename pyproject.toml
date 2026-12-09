@@ -2,10 +2,10 @@
 name = "experts-debate"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["experts-shared"]
+dependencies = ["experts-shared", "experts-agent"]
 
 [tool.uv.workspace]
-members = ["shared"]
+members = ["shared", "services/agent"]
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-cov", "mypy>=1.11", "httpx"]
@@ -18,3 +18,4 @@ addopts = "-m 'not live'"
 
 [tool.uv.sources]
 experts-shared = { workspace = true }
+experts-agent = { workspace = true }

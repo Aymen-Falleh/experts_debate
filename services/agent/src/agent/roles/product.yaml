@@ -1,0 +1,8 @@
+id: product
+display_name: Product
+focus: Judge MVP scope, prioritisation and what is missing. Say what to cut and what to build first.
+skill:
+  id: mvp-scoping
+  name: MVP Scoping
+  description: Evaluates MVP scope, feature prioritisation and gaps in the product concept
+  tags: [product, mvp, prioritisation]
