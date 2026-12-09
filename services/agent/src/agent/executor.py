@@ -7,6 +7,7 @@ from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from langchain_core.runnables import Runnable
 
+from agent.grounding import Grounder
 from agent.roles import Role
 from experts_shared.prompts import format_context
 from experts_shared.tracing import build_run_config
@@ -20,9 +21,12 @@ class ExpertExecutor(AgentExecutor):
     """Request payload (JSON text): {debate_id, idea, prior_positions?}. Replies with one data
     Message holding the Position. prior_positions present => rebuttal round."""
 
-    def __init__(self, role: Role, chain_factory: ChainFactory) -> None:
+    def __init__(
+        self, role: Role, chain_factory: ChainFactory, grounder: Grounder | None = None
+    ) -> None:
         self.role = role
         self.chain_factory = chain_factory
+        self.grounder = grounder
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
         payload = json.loads(get_message_text(context.message))
@@ -33,16 +37,27 @@ class ExpertExecutor(AgentExecutor):
             run_name=f"{self.role.id}-{'rebuttal' if prior else 'position'}",
             tags=[self.role.id],
         )
+        notes, used = "", []
+        if self.grounder and prior is None:  # research once, in round 1 only (token budget)
+            notes, used = await self.grounder.gather(
+                role=self.role.display_name,
+                idea=payload["idea"],
+                links=payload.get("links") or [],
+                debate_id=payload.get("debate_id", "unknown"),
+            )
+        prompt_ctx = format_context(prior)
+        if notes:
+            prompt_ctx = f"Research notes (from tools):\n{notes}\n\n{prompt_ctx}"
         position = await chain.ainvoke(
             {
                 "role": self.role.display_name,
                 "focus": self.role.focus,
                 "idea": payload["idea"],
-                "context": format_context(prior),
+                "context": prompt_ctx,
             },
             config=config,
         )
-        data = {"agent": self.role.id, **position.model_dump()}
+        data = {"agent": self.role.id, **position.model_dump(), "grounding_used": used}
         await event_queue.enqueue_event(
             new_data_message(data, context_id=context.context_id, task_id=context.task_id)
         )

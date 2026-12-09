@@ -54,7 +54,10 @@ services:
   agent-product: &agent
     build: {context: ., dockerfile: services/agent/Dockerfile}
     env_file: .env
+    depends_on: [mcp-link-reader, mcp-websearch]
     environment:
+      MCP_LINK_READER_URL: http://mcp-link-reader:8000/mcp
+      MCP_WEBSEARCH_URL: http://mcp-websearch:8000/mcp
       AGENT_ROLE: product
       AGENT_PUBLIC_URL: http://agent-product:8000
       LANGFUSE_HOST: http://langfuse-web:3000
@@ -63,6 +66,8 @@ services:
   agent-engineer:
     <<: *agent
     environment:
+      MCP_LINK_READER_URL: http://mcp-link-reader:8000/mcp
+      MCP_WEBSEARCH_URL: http://mcp-websearch:8000/mcp
       AGENT_ROLE: engineer
       AGENT_PUBLIC_URL: http://agent-engineer:8000
       LANGFUSE_HOST: http://langfuse-web:3000
@@ -71,6 +76,8 @@ services:
   agent-marketing:
     <<: *agent
     environment:
+      MCP_LINK_READER_URL: http://mcp-link-reader:8000/mcp
+      MCP_WEBSEARCH_URL: http://mcp-websearch:8000/mcp
       AGENT_ROLE: marketing
       AGENT_PUBLIC_URL: http://agent-marketing:8000
       LANGFUSE_HOST: http://langfuse-web:3000
@@ -79,6 +86,8 @@ services:
   agent-sales:
     <<: *agent
     environment:
+      MCP_LINK_READER_URL: http://mcp-link-reader:8000/mcp
+      MCP_WEBSEARCH_URL: http://mcp-websearch:8000/mcp
       AGENT_ROLE: sales
       AGENT_PUBLIC_URL: http://agent-sales:8000
       LANGFUSE_HOST: http://langfuse-web:3000
@@ -87,10 +96,27 @@ services:
   agent-teamlead:
     <<: *agent
     environment:
+      MCP_LINK_READER_URL: http://mcp-link-reader:8000/mcp
+      MCP_WEBSEARCH_URL: http://mcp-websearch:8000/mcp
       AGENT_ROLE: teamlead
       AGENT_PUBLIC_URL: http://agent-teamlead:8000
       LANGFUSE_HOST: http://langfuse-web:3000
     ports: ["127.0.0.1:8205:8000"]
+
+  # ---- MCP tool servers ----
+  mcp-link-reader:
+    build:
+      context: .
+      dockerfile: services/mcp/Dockerfile
+      args: {PKG: mcp_link_reader, DIST: experts-mcp-link-reader}
+    env_file: .env
+
+  mcp-websearch:
+    build:
+      context: .
+      dockerfile: services/mcp/Dockerfile
+      args: {PKG: mcp_websearch, DIST: experts-mcp-websearch}
+    env_file: .env
 
   # ---- Langfuse (profile: langfuse) ----
   langfuse-web:

@@ -2,10 +2,10 @@
 name = "experts-debate"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["experts-shared", "experts-agent", "experts-moderator"]
+dependencies = ["experts-shared", "experts-agent", "experts-moderator", "experts-mcp-link-reader", "experts-mcp-websearch"]
 
 [tool.uv.workspace]
-members = ["shared", "services/agent", "services/moderator"]
+members = ["shared", "services/agent", "services/moderator", "services/mcp_link_reader", "services/mcp_websearch"]
 
 [dependency-groups]
 dev = ["aiosqlite", "pytest>=8", "pytest-asyncio>=0.24", "pytest-cov", "mypy>=1.11", "httpx"]
@@ -21,3 +21,5 @@ addopts = "-m 'not live'"
 experts-shared = { workspace = true }
 experts-agent = { workspace = true }
 experts-moderator = { workspace = true }
+experts-mcp-link-reader = { workspace = true }
+experts-mcp-websearch = { workspace = true }

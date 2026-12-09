@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
   "langchain>=1.0", "langchain-core", "langchain-groq", "langgraph",
-  "langfuse>=3", "pydantic>=2", "pydantic-settings", "pyyaml", "tenacity", "structlog",
+  "langfuse>=3", "pydantic>=2", "pydantic-settings", "starlette", "pyyaml", "tenacity", "structlog",
 ]
 
 [build-system]

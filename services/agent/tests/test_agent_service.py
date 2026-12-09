@@ -72,3 +72,55 @@ async def test_a2a_round_trip(prior, expected) -> None:
             texts.append(resp)
     assert texts, "no response received"
     assert expected in str(texts[-1])
+
+
+class FakeGrounder:
+    def __init__(self, fail: bool = False) -> None:
+        self.calls = 0
+        self.fail = fail
+
+    async def gather(self, *, role, idea, links, debate_id):
+        self.calls += 1
+        return "Competitor Rover charges 15%", [{"tool": "search", "summary": "rover"}]
+
+
+async def _ask(app, payload) -> dict:
+    http = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url=BASE,
+        headers={"x-internal-secret": SECRET},
+    )
+    async with http:
+        client = await create_client(
+            BASE, client_config=ClientConfig(httpx_client=http, streaming=False)
+        )
+        req = SendMessageRequest(
+            message=new_text_message(json.dumps(payload), role=A2ARole.ROLE_USER)
+        )
+        from a2a.helpers import get_data_parts
+
+        async for resp in client.send_message(req):
+            if resp.HasField("message"):
+                return dict(get_data_parts(resp.message.parts)[0])
+    raise AssertionError("no reply")
+
+
+async def test_round1_uses_grounding_and_reports_it() -> None:
+    g = FakeGrounder()
+    app = create_app(load_role("marketing"), BASE, fake_chain_factory, secret=SECRET, grounder=g)
+    out = await _ask(
+        app, {"debate_id": "d", "idea": "dog walkers marketplace", "links": ["https://x.test"]}
+    )
+    assert g.calls == 1
+    assert out["grounding_used"][0]["tool"] == "search"
+    assert "ctx=True" in out["summary"]  # research notes reached the prompt context
+
+
+async def test_rebuttal_skips_grounding() -> None:
+    g = FakeGrounder()
+    app = create_app(load_role("marketing"), BASE, fake_chain_factory, secret=SECRET, grounder=g)
+    out = await _ask(
+        app, {"debate_id": "d", "idea": "dog walkers", "prior_positions": {"sales": "x"}}
+    )
+    assert g.calls == 0
+    assert out["grounding_used"] == []

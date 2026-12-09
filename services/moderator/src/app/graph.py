@@ -139,11 +139,13 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             pos = await asyncio.wait_for(
                 deps.gateway.ask(task["url"], payload), timeout=deps.agent_timeout
             )
+            used = pos.pop("grounding_used", None)
             res = {
                 "agent": task["agent"],
                 "round": task["round"],
                 "availability": "ok",
                 "position": pos,
+                "grounding_used": used,
             }
         except Exception as exc:  # timeout or agent error: record absence, keep going
             log.warning("agent %s failed in round %s: %r", task["agent"], task["round"], exc)

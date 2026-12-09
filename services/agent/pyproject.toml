@@ -2,7 +2,7 @@
 name = "experts-agent"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["experts-shared", "a2a-sdk[http-server]", "uvicorn", "httpx"]
+dependencies = ["experts-shared", "a2a-sdk[http-server]", "uvicorn", "httpx", "langchain-mcp-adapters"]
 
 [tool.uv.sources]
 experts-shared = { workspace = true }

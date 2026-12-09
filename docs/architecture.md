@@ -72,3 +72,17 @@ Groq's free tier caps tokens **per model per day** (200k TPD on `gpt-oss-120b`).
 | Selection LLM call fails | Falls back to all reachable agents |
 | Agent errors / times out (30s) | Marked `unavailable` for that round, retried next round; verdict confidence scaled down |
 | Process crash mid-debate | Resume from the Postgres LangGraph checkpoint without re-calling finished agents |
+
+## Tool grounding (MCP)
+```mermaid
+flowchart LR
+  E[Specialist executor] -->|round 1 only| G[McpGrounder<br/>LangChain agent, <=2 tool calls]
+  G -->|MCP streamable HTTP + secret| LR[read_url<br/>SSRF-guarded]
+  G -->|MCP| WS[search<br/>DuckDuckGo, 1h cache]
+  G -->|research notes| E
+  E -->|notes + idea| C[Position chain] --> P[Position + grounding_used]
+```
+Grounding is best-effort: if MCP or search is down, the agent proceeds without notes. `read_url` re-validates every redirect hop and rejects non-public IPs; residual risk is a DNS-rebinding race between validation and connect (documented trade-off for the MVP).
+
+## Rate-limit failover
+`GROQ_API_KEY_FALLBACK` (optional) is used only on Groq `RateLimitError` via LangChain `with_fallbacks`; other errors surface. Check Groq's terms before relying on a second organisation's key for sustained load.
