@@ -118,6 +118,11 @@ services:
       AGENT_ENGINEER_URL: http://agent-engineer:8000
     ports: ["127.0.0.1:8100:8000"]
 
+  frontend:
+    build: {context: frontend, args: {NEXT_PUBLIC_API_URL: "http://localhost:8100"}}
+    depends_on: [moderator]
+    ports: ["127.0.0.1:3200:3200"]
+
   # ---- MCP tool servers ----
   mcp-link-reader:
     build:

@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     max_rounds: int = 2
     rate_limit_debates_per_ip_per_hour: int = 5
     daily_global_debate_cap: int = 50
+    cors_origins: str = "http://localhost:3200,http://localhost:3000"
 
 
 @lru_cache

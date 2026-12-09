@@ -47,4 +47,5 @@ def app_from_env() -> FastAPI:
         rate_limit=f"{s.rate_limit_debates_per_ip_per_hour}/hour",
         daily_cap=s.daily_global_debate_cap,
         lifespan=lifespan,
+        cors_origins=[o for o in s.cors_origins.split(",") if o],
     )

@@ -105,3 +105,21 @@ async def test_unknown_debate_404_and_list_by_ids(repo, make_gateway, urls) -> N
         await wait_done(c, did)
         listed = (await c.get(f"/api/debates?ids={did},not-a-uuid")).json()
     assert [d["id"] for d in listed] == [did]
+
+
+async def test_cors_allows_configured_origin_only(repo, make_gateway, urls) -> None:
+    bus = EventBus()
+    deps = Deps(llm=StubLLM(), gateway=make_gateway(), agent_urls=urls, repo=repo)
+    app = create_api(
+        repo,
+        DebateRunner(deps, MemorySaver(), bus),
+        bus=bus,
+        cors_origins=["http://localhost:3200"],
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://api.test"
+    ) as c:
+        ok = await c.get("/health", headers={"origin": "http://localhost:3200"})
+        bad = await c.get("/health", headers={"origin": "http://evil.test"})
+    assert ok.headers["access-control-allow-origin"] == "http://localhost:3200"
+    assert "access-control-allow-origin" not in bad.headers

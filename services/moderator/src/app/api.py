@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from slowapi import Limiter
@@ -91,8 +92,16 @@ def create_api(
     rate_limit: str = "5/hour",
     daily_cap: int = 50,
     lifespan=None,
+    cors_origins: list[str] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="experts_debate moderator", lifespan=lifespan)
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["content-type"],
+        )
     limiter = Limiter(key_func=get_remote_address)  # behind a proxy, use X-Forwarded-For
     app.state.limiter = limiter
     background: set[asyncio.Task] = set()  # strong refs so tasks aren't garbage-collected

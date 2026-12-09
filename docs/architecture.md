@@ -96,3 +96,21 @@ Grounding is best-effort: if MCP or search is down, the agent proceeds without n
 | GET | `/api/debates/{id}/stream` | SSE: `status`, `node` events, then `done`. Late joiners get a replay; finished debates return a single `done` |
 
 Debates run as background asyncio tasks; the DB is the source of truth, so a refresh or a restart only loses the live replay, never the result.
+
+## Frontend data flow
+```mermaid
+sequenceDiagram
+  participant P as /debate/[id] (DebateLive)
+  participant API as Moderator API
+  P->>API: GET /api/debates/{id}
+  alt completed / failed
+    API-->>P: full transcript (render once)
+  else queued / running
+    P->>API: EventSource /stream
+    API-->>P: node events (replayed + live)
+    Note over P: applyEvent() grows the transcript live
+    API-->>P: done
+    P->>API: GET /api/debates/{id} (canonical state)
+  end
+```
+History is client-side: the browser remembers its debate ids (localStorage) and asks `GET /api/debates?ids=...`. No accounts in the MVP; auth is a post-MVP phase.
