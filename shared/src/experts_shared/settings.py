@@ -1,0 +1,26 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    groq_api_key: str = ""
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_timeout_seconds: float = 45.0
+    llm_max_retries: int = 4
+
+    langfuse_host: str = "http://localhost:3100"
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+
+    database_url: str = "postgresql+asyncpg://debate:debate@localhost:5433/debate"
+    internal_shared_secret: str = "change-me"  # noqa: S105
+    agent_call_timeout_seconds: float = 30.0
+    max_rounds: int = 2
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

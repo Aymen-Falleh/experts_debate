@@ -4,7 +4,7 @@ up:
 down:
 	docker compose down
 test:
-	@echo "no tests yet"
+	uv run pytest
 lint:
 	uvx ruff check . && uvx ruff format --check .
 fmt:
