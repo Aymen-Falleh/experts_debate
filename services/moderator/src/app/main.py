@@ -1,5 +1,6 @@
 """Process entrypoint: wires settings, DB, LLM, A2A gateway, checkpointer and the API."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -22,6 +23,10 @@ from experts_shared.settings import get_settings
 def app_from_env() -> FastAPI:
     configure_logging()
     s = get_settings()
+    if s.internal_shared_secret in ("", "change-me", "dev-secret-change-me"):
+        logging.getLogger(__name__).warning(
+            "INTERNAL_SHARED_SECRET is a default value; set a strong secret outside local dev"
+        )
     repo = DebateRepo(make_session_factory(s.database_url))
     deps = Deps(
         llm=get_chat_model(),

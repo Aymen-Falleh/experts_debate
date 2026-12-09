@@ -16,7 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --python 3.12
-      - run: uv run pytest -q
+      - run: uv run mypy shared/src services/agent/src services/moderator/src services/mcp_link_reader/src services/mcp_websearch/src
+      - run: uv run pytest -q --cov --cov-report=term-missing
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -33,3 +34,25 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+  docker:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: agent, file: services/agent/Dockerfile, context: ., args: ""}
+          - {name: moderator, file: services/moderator/Dockerfile, context: ., args: ""}
+          - {name: mcp-link-reader, file: services/mcp/Dockerfile, context: ., args: "PKG=mcp_link_reader\nDIST=experts-mcp-link-reader"}
+          - {name: mcp-websearch, file: services/mcp/Dockerfile, context: ., args: "PKG=mcp_websearch\nDIST=experts-mcp-websearch"}
+          - {name: frontend, file: frontend/Dockerfile, context: frontend, args: ""}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-args: ${{ matrix.args }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

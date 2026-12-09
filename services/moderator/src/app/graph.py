@@ -8,7 +8,7 @@ import asyncio
 import logging
 import operator
 from dataclasses import dataclass
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, TypedDict, cast
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.prompts import ChatPromptTemplate
@@ -84,7 +84,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
         )
         candidates: dict[str, CardInfo] = {}
         for name, card in zip(deps.agent_urls, cards, strict=True):
-            if isinstance(card, Exception):
+            if isinstance(card, BaseException):
                 # A down agent is excluded from the pool; it must not fail the debate.
                 log.warning("card fetch failed for %s: %s", name, card)
             else:
@@ -96,8 +96,10 @@ def build_graph(deps: Deps, checkpointer: Any = None):
         chain = select_prompt() | deps.llm.with_structured_output(Selection)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="select_agents")
         try:
-            sel: Selection = await chain.ainvoke({"experts": experts, "idea": state["idea"]}, cfg)
-            chosen = [a for a in sel.agents if a in candidates]
+            sel = cast(
+                Selection, await chain.ainvoke({"experts": experts, "idea": state["idea"]}, cfg)
+            )
+            chosen: list[str] = [a for a in sel.agents if a in candidates]
             log.info("selection reasoning: %s", sel.reasoning)
         except Exception:
             log.warning("selection failed; falling back to all candidates", exc_info=True)
@@ -179,8 +181,11 @@ def build_graph(deps: Deps, checkpointer: Any = None):
         )
         chain = synth_prompt() | deps.llm.with_structured_output(Verdict)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="synthesize")
-        v: Verdict = await chain.ainvoke(
-            {"idea": state["idea"], "transcript": "\n".join(lines), "missing": note}, cfg
+        v = cast(
+            Verdict,
+            await chain.ainvoke(
+                {"idea": state["idea"], "transcript": "\n".join(lines), "missing": note}, cfg
+            ),
         )
         confidence = v.confidence * (len(ok_agents) / len(state["selected"]))  # hard cap
         return {
@@ -205,7 +210,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
     g = StateGraph(DebateState)
     g.add_node("ingest", ingest)
     g.add_node("select_agents", select_agents)
-    g.add_node("call_agent", call_agent)
+    g.add_node("call_agent", call_agent)  # type: ignore[arg-type]  # Send payload != state
     g.add_node("end_round", end_round)
     g.add_node("synthesize", synthesize)
     g.add_node("persist", persist)

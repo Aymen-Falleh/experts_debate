@@ -23,3 +23,24 @@ experts-agent = { workspace = true }
 experts-moderator = { workspace = true }
 experts-mcp-link-reader = { workspace = true }
 experts-mcp-websearch = { workspace = true }
+
+[tool.coverage.run]
+source = ["shared/src", "services"]
+omit = [
+  "*/tests/*", "*/migrations/*",
+  # process wiring verified manually against real Postgres/Groq, not unit-testable offline:
+  "services/moderator/src/app/cli.py", "services/moderator/src/app/main.py",
+  "services/moderator/src/app/checkpoint.py",
+]
+
+[tool.coverage.report]
+fail_under = 80
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+explicit_package_bases = true
+mypy_path = ["shared/src", "services/agent/src", "services/moderator/src", "services/mcp_link_reader/src", "services/mcp_websearch/src"]
+exclude = ["tests/", "migrations/", "evals/", "frontend/"]

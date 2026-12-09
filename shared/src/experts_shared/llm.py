@@ -1,5 +1,7 @@
 """Single place where chat models are built, so provider/model changes are one-line env edits."""
 
+from typing import cast
+
 import groq
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
@@ -16,9 +18,13 @@ def get_chat_model(
         return primary
     # Rate-limit failover only (other errors should surface). with_fallbacks proxies
     # with_structured_output/bind_tools so callers can use the result like a normal model.
-    return primary.with_fallbacks(
-        [_build(s.groq_api_key_fallback, temperature, model, agent)],
-        exceptions_to_handle=(groq.RateLimitError,),
+    # Typed as BaseChatModel for callers; RunnableWithFallbacks proxies the chat-model methods.
+    return cast(
+        BaseChatModel,
+        primary.with_fallbacks(
+            [_build(s.groq_api_key_fallback, temperature, model, agent)],
+            exceptions_to_handle=(groq.RateLimitError,),
+        ),
     )
 
 

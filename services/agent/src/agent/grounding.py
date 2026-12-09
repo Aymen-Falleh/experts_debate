@@ -37,7 +37,7 @@ class McpGrounder:
             cfg = build_run_config(debate_id=debate_id, run_name=f"{role}-research", tags=[role])
             cfg["recursion_limit"] = 8
             user = f"Idea: {idea}\nLinks: {', '.join(links) if links else 'none'}"
-            out = await agent.ainvoke({"messages": [("user", user)]}, cfg)
+            out = await agent.ainvoke({"messages": [("user", user)]}, cfg)  # type: ignore[call-overload]
         except Exception:
             log.warning("grounding failed; continuing without it", exc_info=True)
             return "", []

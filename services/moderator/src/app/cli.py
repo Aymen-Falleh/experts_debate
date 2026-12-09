@@ -29,6 +29,8 @@ async def main(idea: str) -> None:
     async with postgres_checkpointer() as cp:
         await DebateRunner(deps, cp).run(debate_id, idea, [])
     d = await repo.get(debate_id)
+    if d is None:
+        raise SystemExit("debate vanished")
     print(f"debate {d.id} status={d.status} selected={d.selected_agents}")
     for r in d.rounds:
         for m in r.messages:

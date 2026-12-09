@@ -1,7 +1,9 @@
 """Langfuse integration. Tracing is optional: without keys the app runs untraced."""
 
 import logging
-from typing import Any
+from typing import Any, cast
+
+from langchain_core.runnables import RunnableConfig
 
 from experts_shared.settings import get_settings
 
@@ -37,7 +39,7 @@ def build_run_config(
     run_name: str,
     tags: list[str] | None = None,
     extra: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+) -> RunnableConfig:
     """RunnableConfig that groups every call of a debate into one Langfuse session."""
     config: dict[str, Any] = {
         "run_name": run_name,
@@ -54,4 +56,4 @@ def build_run_config(
             log.warning("Langfuse init failed; continuing untraced", exc_info=True)
     if extra:
         config["metadata"].update(extra)
-    return config
+    return cast(RunnableConfig, config)

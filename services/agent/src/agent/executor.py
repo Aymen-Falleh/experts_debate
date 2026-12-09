@@ -1,6 +1,7 @@
 import json
 import logging
 from collections.abc import Callable
+from typing import Any
 
 from a2a.helpers import get_message_text, new_data_message
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -29,6 +30,8 @@ class ExpertExecutor(AgentExecutor):
         self.grounder = grounder
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
+        if context.message is None:
+            raise ValueError("request has no message")
         payload = json.loads(get_message_text(context.message))
         prior = payload.get("prior_positions") or None
         chain = self.chain_factory(prior is not None)
@@ -37,7 +40,8 @@ class ExpertExecutor(AgentExecutor):
             run_name=f"{self.role.id}-{'rebuttal' if prior else 'position'}",
             tags=[self.role.id],
         )
-        notes, used = "", []
+        notes = ""
+        used: list[dict[str, Any]] = []
         if self.grounder and prior is None:  # research once, in round 1 only (token budget)
             notes, used = await self.grounder.gather(
                 role=self.role.display_name,

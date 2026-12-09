@@ -24,7 +24,7 @@ def _is_public(ip: str) -> bool:
 
 
 def resolve_host(host: str) -> list[str]:
-    return sorted({info[4][0] for info in socket.getaddrinfo(host, None)})
+    return sorted({str(info[4][0]) for info in socket.getaddrinfo(host, None)})
 
 
 def validate_url(url: str, resolver=resolve_host) -> str:

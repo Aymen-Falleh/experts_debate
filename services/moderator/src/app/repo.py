@@ -9,6 +9,13 @@ from sqlalchemy.orm import selectinload
 from app.db import AgentMessage, Debate, DebateRound
 
 
+async def _require(s: AsyncSession, debate_id: uuid.UUID) -> Debate:
+    d = await s.get(Debate, debate_id)
+    if d is None:
+        raise LookupError(f"debate {debate_id} not found")
+    return d
+
+
 class DebateRepo:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self.sessions = sessions
@@ -23,7 +30,7 @@ class DebateRepo:
 
     async def set_status(self, debate_id: uuid.UUID, status: str, error: str | None = None) -> None:
         async with self.sessions() as s, s.begin():
-            d = await s.get(Debate, debate_id)
+            d = await _require(s, debate_id)
             d.status = status
             d.error = error
 
@@ -37,7 +44,7 @@ class DebateRepo:
     ) -> None:
         """Persist everything in one transaction so a debate is never half-written."""
         async with self.sessions() as s, s.begin():
-            d = await s.get(Debate, debate_id)
+            d = await _require(s, debate_id)
             d.selected_agents = selected
             d.verdict = verdict["verdict"]
             d.verdict_confidence = verdict["confidence"]
