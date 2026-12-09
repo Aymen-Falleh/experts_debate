@@ -86,3 +86,13 @@ Grounding is best-effort: if MCP or search is down, the agent proceeds without n
 
 ## Rate-limit failover
 `GROQ_API_KEY_FALLBACK` (optional) is used only on Groq `RateLimitError` via LangChain `with_fallbacks`; other errors surface. Check Groq's terms before relying on a second organisation's key for sustained load.
+
+## Moderator API
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/debates` | 202 `{id,status}`; validated (text <=4000, <=3 http(s) links, <=2 images ~500KB); 5/hour per IP; global daily cap |
+| GET | `/api/debates/{id}` | full state, public (shareable link) |
+| GET | `/api/debates?ids=a,b` | states for ids the browser remembers (no accounts in MVP, so no global list) |
+| GET | `/api/debates/{id}/stream` | SSE: `status`, `node` events, then `done`. Late joiners get a replay; finished debates return a single `done` |
+
+Debates run as background asyncio tasks; the DB is the source of truth, so a refresh or a restart only loses the live replay, never the result.

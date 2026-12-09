@@ -5,7 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
   "experts-shared", "a2a-sdk[http-server]", "httpx",
   "sqlalchemy[asyncio]>=2", "asyncpg", "alembic",
-  "langgraph-checkpoint-postgres", "psycopg[binary,pool]",
+  "langgraph-checkpoint-postgres", "psycopg[binary,pool]", "fastapi", "slowapi", "uvicorn",
 ]
 
 [dependency-groups]

@@ -103,6 +103,21 @@ services:
       LANGFUSE_HOST: http://langfuse-web:3000
     ports: ["127.0.0.1:8205:8000"]
 
+  moderator:
+    build: {context: ., dockerfile: services/moderator/Dockerfile}
+    env_file: .env
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql+asyncpg://debate:debate@postgres:5432/debate
+      LANGFUSE_HOST: http://langfuse-web:3000
+      AGENT_MARKETING_URL: http://agent-marketing:8000
+      AGENT_SALES_URL: http://agent-sales:8000
+      AGENT_PRODUCT_URL: http://agent-product:8000
+      AGENT_TEAMLEAD_URL: http://agent-teamlead:8000
+      AGENT_ENGINEER_URL: http://agent-engineer:8000
+    ports: ["127.0.0.1:8100:8000"]
+
   # ---- MCP tool servers ----
   mcp-link-reader:
     build:

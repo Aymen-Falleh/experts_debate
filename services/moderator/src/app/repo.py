@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
@@ -12,9 +13,11 @@ class DebateRepo:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self.sessions = sessions
 
-    async def create(self, idea_text: str, links: list[str]) -> uuid.UUID:
+    async def create(
+        self, idea_text: str, links: list[str], images: list[str] | None = None
+    ) -> uuid.UUID:
         async with self.sessions() as s, s.begin():
-            d = Debate(idea_text=idea_text, idea_links=links)
+            d = Debate(idea_text=idea_text, idea_links=links, idea_images=images or [])
             s.add(d)
         return d.id
 
@@ -63,3 +66,8 @@ class DebateRepo:
                 .options(selectinload(Debate.rounds).selectinload(DebateRound.messages))
             )
             return (await s.execute(q)).scalar_one_or_none()
+
+    async def count_since(self, since: datetime) -> int:
+        async with self.sessions() as s:
+            q = select(func.count()).select_from(Debate).where(Debate.created_at >= since)
+            return (await s.execute(q)).scalar_one()

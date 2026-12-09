@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     internal_shared_secret: str = "change-me"  # noqa: S105
     agent_call_timeout_seconds: float = 30.0
     max_rounds: int = 2
+    rate_limit_debates_per_ip_per_hour: int = 5
+    daily_global_debate_cap: int = 50
 
 
 @lru_cache
