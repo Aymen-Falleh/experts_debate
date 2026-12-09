@@ -1,0 +1,213 @@
+"""Moderator LangGraph.
+
+ingest -> select_agents -> [Send x N] call_agent -> end_round -> (more rounds? Send again)
+       -> synthesize -> persist
+"""
+
+import asyncio
+import logging
+import operator
+from dataclasses import dataclass
+from typing import Annotated, Any, TypedDict
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.prompts import ChatPromptTemplate
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
+
+from app.a2a_client import AgentGateway, CardInfo
+from app.repo import DebateRepo
+from experts_shared.schemas import Selection, Verdict
+from experts_shared.tracing import build_run_config
+
+log = logging.getLogger(__name__)
+
+
+class DebateState(TypedDict, total=False):
+    debate_id: str
+    idea: str
+    links: list[str]
+    candidates: dict[str, CardInfo]
+    selected: list[str]
+    current_round: int
+    # reducer: parallel call_agent branches each append their own result
+    results: Annotated[list[dict[str, Any]], operator.add]
+    verdict: dict[str, Any]
+
+
+@dataclass
+class Deps:
+    llm: BaseChatModel
+    gateway: AgentGateway
+    agent_urls: dict[str, str]
+    repo: DebateRepo
+    max_rounds: int = 2
+    agent_timeout: float = 30.0
+
+
+SELECT_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            "You moderate an expert panel. Choose the 2-5 experts whose skills are relevant to "
+            "the idea. Only choose from the listed experts.\n\nExperts:\n{experts}",
+        ),
+        ("human", "Idea:\n{idea}"),
+    ]
+)
+
+SYNTH_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            "You are the moderator. Given the experts' positions across all rounds, produce a "
+            "final recommendation (max 120 words), a confidence in [0,1], and a short summary of "
+            "the main dissent. {missing}",
+        ),
+        ("human", "Idea:\n{idea}\n\nDebate:\n{transcript}"),
+    ]
+)
+
+
+def build_graph(deps: Deps, checkpointer: Any = None):
+    async def ingest(state: DebateState) -> dict[str, Any]:
+        return {"idea": state["idea"].strip(), "current_round": 1, "results": []}
+
+    async def select_agents(state: DebateState) -> dict[str, Any]:
+        cards = await asyncio.gather(
+            *(deps.gateway.fetch_card(u) for u in deps.agent_urls.values()),
+            return_exceptions=True,
+        )
+        candidates: dict[str, CardInfo] = {}
+        for name, card in zip(deps.agent_urls, cards, strict=True):
+            if isinstance(card, Exception):
+                # A down agent is excluded from the pool; it must not fail the debate.
+                log.warning("card fetch failed for %s: %s", name, card)
+            else:
+                candidates[name] = card
+        if not candidates:
+            raise RuntimeError("no agents reachable")
+
+        experts = "\n".join(f"- {n}: {c.describe()}" for n, c in candidates.items())
+        chain = SELECT_PROMPT | deps.llm.with_structured_output(Selection)
+        cfg = build_run_config(debate_id=state["debate_id"], run_name="select_agents")
+        try:
+            sel: Selection = await chain.ainvoke({"experts": experts, "idea": state["idea"]}, cfg)
+            chosen = [a for a in sel.agents if a in candidates]
+            log.info("selection reasoning: %s", sel.reasoning)
+        except Exception:
+            log.warning("selection failed; falling back to all candidates", exc_info=True)
+            chosen = []
+        selected = chosen or list(candidates)
+        return {"candidates": candidates, "selected": selected}
+
+    def fan_out(state: DebateState) -> list[Send] | str:
+        rnd = state["current_round"]
+        if rnd > deps.max_rounds:
+            return "synthesize"
+        prior = None
+        if rnd > 1:
+            prior = {
+                r["agent"]: r["position"]["summary"]
+                for r in state["results"]
+                if r["round"] == rnd - 1 and r.get("position")
+            }
+        return [
+            Send(
+                "call_agent",
+                {
+                    "debate_id": state["debate_id"],
+                    "agent": a,
+                    "url": deps.agent_urls[a],
+                    "idea": state["idea"],
+                    "links": state.get("links", []),
+                    "round": rnd,
+                    "prior": prior,
+                },
+            )
+            for a in state["selected"]
+        ]
+
+    async def call_agent(task: dict[str, Any]) -> dict[str, Any]:
+        payload = {
+            "debate_id": task["debate_id"],
+            "idea": task["idea"],
+            "links": task["links"],
+            "prior_positions": task["prior"],
+        }
+        try:
+            pos = await asyncio.wait_for(
+                deps.gateway.ask(task["url"], payload), timeout=deps.agent_timeout
+            )
+            res = {
+                "agent": task["agent"],
+                "round": task["round"],
+                "availability": "ok",
+                "position": pos,
+            }
+        except Exception as exc:  # timeout or agent error: record absence, keep going
+            log.warning("agent %s failed in round %s: %r", task["agent"], task["round"], exc)
+            res = {
+                "agent": task["agent"],
+                "round": task["round"],
+                "availability": "unavailable",
+                "position": None,
+            }
+        return {"results": [res]}
+
+    async def end_round(state: DebateState) -> dict[str, Any]:
+        return {"current_round": state["current_round"] + 1}
+
+    async def synthesize(state: DebateState) -> dict[str, Any]:
+        results = state["results"]
+        ok_agents = {r["agent"] for r in results if r["availability"] == "ok"}
+        missing = [a for a in state["selected"] if a not in ok_agents]
+        lines = []
+        for r in sorted(results, key=lambda r: (r["round"], r["agent"])):
+            body = r["position"]["summary"] if r["position"] else "UNAVAILABLE"
+            lines.append(f"[round {r['round']}] {r['agent']}: {body}")
+        note = (
+            f"These experts never responded, so lower confidence accordingly: {', '.join(missing)}."
+            if missing
+            else ""
+        )
+        chain = SYNTH_PROMPT | deps.llm.with_structured_output(Verdict)
+        cfg = build_run_config(debate_id=state["debate_id"], run_name="synthesize")
+        v: Verdict = await chain.ainvoke(
+            {"idea": state["idea"], "transcript": "\n".join(lines), "missing": note}, cfg
+        )
+        confidence = v.confidence * (len(ok_agents) / len(state["selected"]))  # hard cap
+        return {
+            "verdict": {
+                "verdict": v.verdict,
+                "confidence": round(confidence, 3),
+                "dissent_summary": v.dissent_summary,
+            }
+        }
+
+    async def persist(state: DebateState) -> dict[str, Any]:
+        import uuid
+
+        await deps.repo.save_result(
+            uuid.UUID(state["debate_id"]),
+            selected=state["selected"],
+            results=state["results"],
+            verdict=state["verdict"],
+        )
+        return {}
+
+    g = StateGraph(DebateState)
+    g.add_node("ingest", ingest)
+    g.add_node("select_agents", select_agents)
+    g.add_node("call_agent", call_agent)
+    g.add_node("end_round", end_round)
+    g.add_node("synthesize", synthesize)
+    g.add_node("persist", persist)
+    g.add_edge(START, "ingest")
+    g.add_edge("ingest", "select_agents")
+    g.add_conditional_edges("select_agents", fan_out, ["call_agent", "synthesize"])
+    g.add_edge("call_agent", "end_round")
+    g.add_conditional_edges("end_round", fan_out, ["call_agent", "synthesize"])
+    g.add_edge("synthesize", "persist")
+    g.add_edge("persist", END)
+    return g.compile(checkpointer=checkpointer)

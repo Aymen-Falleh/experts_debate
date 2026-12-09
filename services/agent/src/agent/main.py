@@ -42,7 +42,7 @@ def create_app(
     secret: str | None = None,
 ) -> Starlette:
     if chain_factory is None:
-        llm = get_chat_model()
+        llm = get_chat_model(agent=True)
 
         def chain_factory(rebuttal: bool):
             return build_position_chain(llm, rebuttal=rebuttal)

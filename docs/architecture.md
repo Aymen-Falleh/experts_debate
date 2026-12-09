@@ -61,3 +61,14 @@ See `docs/decisions/`. Tracing: every LLM/tool call carries `session_id=debate_i
 | Langfuse UI | 3100 |
 | Moderator API | 8100 |
 | Frontend | 3200 |
+
+## Free-tier LLM budget (learned the hard way)
+Groq's free tier caps tokens **per model per day** (200k TPD on `gpt-oss-120b`). A 5-expert, 2-round debate on a reasoning model can burn a large share of it. Mitigations in code: specialists use a smaller model with its own bucket (`LLM_AGENT_MODEL`), `reasoning_effort=low`, concise-output prompts, and a global daily debate cap (Phase 6).
+
+## Resilience behaviours (all covered by tests)
+| Failure | Behaviour |
+|---|---|
+| Agent card fetch fails | Agent excluded from the candidate pool; debate continues |
+| Selection LLM call fails | Falls back to all reachable agents |
+| Agent errors / times out (30s) | Marked `unavailable` for that round, retried next round; verdict confidence scaled down |
+| Process crash mid-debate | Resume from the Postgres LangGraph checkpoint without re-calling finished agents |

@@ -68,6 +68,30 @@ services:
       LANGFUSE_HOST: http://langfuse-web:3000
     ports: ["127.0.0.1:8202:8000"]
 
+  agent-marketing:
+    <<: *agent
+    environment:
+      AGENT_ROLE: marketing
+      AGENT_PUBLIC_URL: http://agent-marketing:8000
+      LANGFUSE_HOST: http://langfuse-web:3000
+    ports: ["127.0.0.1:8203:8000"]
+
+  agent-sales:
+    <<: *agent
+    environment:
+      AGENT_ROLE: sales
+      AGENT_PUBLIC_URL: http://agent-sales:8000
+      LANGFUSE_HOST: http://langfuse-web:3000
+    ports: ["127.0.0.1:8204:8000"]
+
+  agent-teamlead:
+    <<: *agent
+    environment:
+      AGENT_ROLE: teamlead
+      AGENT_PUBLIC_URL: http://agent-teamlead:8000
+      LANGFUSE_HOST: http://langfuse-web:3000
+    ports: ["127.0.0.1:8205:8000"]
+
   # ---- Langfuse (profile: langfuse) ----
   langfuse-web:
     profiles: [langfuse]

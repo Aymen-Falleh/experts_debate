@@ -7,7 +7,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     groq_api_key: str = ""
-    llm_model: str = "openai/gpt-oss-120b"
+    llm_model: str = "openai/gpt-oss-120b"  # moderator: selection + synthesis
+    llm_agent_model: str = "openai/gpt-oss-20b"  # specialists; separate Groq daily bucket
+    llm_reasoning_effort: str = "low"  # gpt-oss reasoning tokens count against the free daily cap
     llm_timeout_seconds: float = 45.0
     llm_max_retries: int = 4
 

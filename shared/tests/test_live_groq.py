@@ -10,7 +10,7 @@ pytestmark = pytest.mark.live
 
 
 def test_live_position_is_valid_and_concise() -> None:
-    chain = build_position_chain(get_chat_model())
+    chain = build_position_chain(get_chat_model(agent=True))
     pos = chain.invoke(
         {
             "role": "engineer",

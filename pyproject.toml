@@ -2,15 +2,16 @@
 name = "experts-debate"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["experts-shared", "experts-agent"]
+dependencies = ["experts-shared", "experts-agent", "experts-moderator"]
 
 [tool.uv.workspace]
-members = ["shared", "services/agent"]
+members = ["shared", "services/agent", "services/moderator"]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-cov", "mypy>=1.11", "httpx"]
+dev = ["aiosqlite", "pytest>=8", "pytest-asyncio>=0.24", "pytest-cov", "mypy>=1.11", "httpx"]
 
 [tool.pytest.ini_options]
+pythonpath = ["services/moderator/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = ["live: hits real external APIs (Groq); opt-in with -m live"]
@@ -19,3 +20,4 @@ addopts = "-m 'not live'"
 [tool.uv.sources]
 experts-shared = { workspace = true }
 experts-agent = { workspace = true }
+experts-moderator = { workspace = true }
