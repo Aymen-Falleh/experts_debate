@@ -32,7 +32,7 @@ Local dev without Docker (Python 3.12 via [uv](https://docs.astral.sh/uv/), Node
 uv sync && make test          # 70+ tests, 91% coverage, mypy-clean
 cd frontend && npm ci && npm test && npm run dev
 ```
-If Docker builds fail with DNS errors on your host, build with `docker build --network host ...`.
+Compose builds use the host network (`build.network: host`) because Docker bridge DNS is flaky on some hosts; uv also retries downloads (`UV_HTTP_RETRIES`).
 
 ## How it works
 1. `POST /api/debates` validates input, enforces limits, stores the idea, returns `202` immediately and runs the debate in the background.

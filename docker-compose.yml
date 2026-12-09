@@ -1,6 +1,7 @@
 # experts_debate local stack.
 #   docker compose up -d                       -> app infra (Postgres)
 #   docker compose --profile langfuse up -d    -> + self-hosted Langfuse (needs ~3 GB RAM)
+# Builds use the host network ('network: host') because Docker's bridge DNS is flaky on some hosts.
 # Host ports are deliberately non-default (5433, 3100, 8100, 3200) to avoid clashing with other local stacks.
 name: experts-debate
 
@@ -52,7 +53,7 @@ services:
 
   # ---- Specialist agents: one image, role chosen by env ----
   agent-product: &agent
-    build: {context: ., dockerfile: services/agent/Dockerfile}
+    build: {context: ., dockerfile: services/agent/Dockerfile, network: host}
     env_file: .env
     depends_on: [mcp-link-reader, mcp-websearch]
     environment:
@@ -104,7 +105,7 @@ services:
     ports: ["127.0.0.1:8205:8000"]
 
   moderator:
-    build: {context: ., dockerfile: services/moderator/Dockerfile}
+    build: {context: ., dockerfile: services/moderator/Dockerfile, network: host}
     env_file: .env
     depends_on:
       postgres: {condition: service_healthy}
@@ -119,7 +120,7 @@ services:
     ports: ["127.0.0.1:8100:8000"]
 
   frontend:
-    build: {context: frontend, args: {NEXT_PUBLIC_API_URL: "http://localhost:8100"}}
+    build: {context: frontend, network: host, args: {NEXT_PUBLIC_API_URL: "http://localhost:8100"}}
     depends_on: [moderator]
     ports: ["127.0.0.1:3200:3200"]
 
@@ -128,6 +129,7 @@ services:
     build:
       context: .
       dockerfile: services/mcp/Dockerfile
+      network: host
       args: {PKG: mcp_link_reader, DIST: experts-mcp-link-reader}
     env_file: .env
 
@@ -135,6 +137,7 @@ services:
     build:
       context: .
       dockerfile: services/mcp/Dockerfile
+      network: host
       args: {PKG: mcp_websearch, DIST: experts-mcp-websearch}
     env_file: .env
 

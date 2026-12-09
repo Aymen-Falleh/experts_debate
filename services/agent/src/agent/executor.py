@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -11,6 +12,7 @@ from langchain_core.runnables import Runnable
 from agent.grounding import Grounder
 from agent.roles import Role
 from experts_shared.prompts import format_context
+from experts_shared.settings import get_settings
 from experts_shared.tracing import build_run_config
 
 log = logging.getLogger(__name__)
@@ -43,12 +45,18 @@ class ExpertExecutor(AgentExecutor):
         notes = ""
         used: list[dict[str, Any]] = []
         if self.grounder and prior is None:  # research once, in round 1 only (token budget)
-            notes, used = await self.grounder.gather(
-                role=self.role.display_name,
-                idea=payload["idea"],
-                links=payload.get("links") or [],
-                debate_id=payload.get("debate_id", "unknown"),
-            )
+            try:
+                notes, used = await asyncio.wait_for(
+                    self.grounder.gather(
+                        role=self.role.display_name,
+                        idea=payload["idea"],
+                        links=payload.get("links") or [],
+                        debate_id=payload.get("debate_id", "unknown"),
+                    ),
+                    timeout=get_settings().grounding_budget_seconds,
+                )
+            except TimeoutError:
+                log.warning("research budget exceeded; answering without notes")
         prompt_ctx = format_context(prior)
         if notes:
             prompt_ctx = f"Research notes (from tools):\n{notes}\n\n{prompt_ctx}"

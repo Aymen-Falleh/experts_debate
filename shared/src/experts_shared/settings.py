@@ -20,7 +20,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://debate:debate@localhost:5433/debate"
     internal_shared_secret: str = "change-me"  # noqa: S105
-    agent_call_timeout_seconds: float = 30.0
+    agent_call_timeout_seconds: float = 60.0  # includes round-1 research + the position call
+    grounding_budget_seconds: float = 20.0  # research may not consume the whole call budget
     max_rounds: int = 2
     rate_limit_debates_per_ip_per_hour: int = 5
     daily_global_debate_cap: int = 50

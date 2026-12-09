@@ -23,7 +23,9 @@ def build_mcp() -> FastMCP:
     async def read_url(url: str) -> str:
         """Fetch a public web page and return its main text (truncated to ~2000 tokens)."""
         try:
-            return await fetch_text(url)
+            text = await fetch_text(url)
+            # an empty result becomes an empty tool message, which LLM APIs reject (HTTP 400)
+            return text.strip() or "No readable text could be extracted from this page."
         except UnsafeURLError as exc:
             return f"ERROR: URL rejected ({exc})"
         except Exception as exc:

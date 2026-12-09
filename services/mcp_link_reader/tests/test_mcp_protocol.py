@@ -51,3 +51,24 @@ async def test_wrong_or_missing_secret_is_refused(server) -> None:
         assert (await http.post(server, json={})).status_code == 401
         bad = await http.post(server, json={}, headers={"x-internal-secret": "bad"})
         assert bad.status_code == 401
+
+
+async def test_empty_page_returns_explicit_message(server, monkeypatch) -> None:
+    from mcp_link_reader import server as srv
+
+    async def empty(url: str) -> str:
+        return ""
+
+    monkeypatch.setattr(srv, "fetch_text", empty)
+    client = MultiServerMCPClient(
+        {
+            "lr": {
+                "transport": "streamable_http",
+                "url": server,
+                "headers": {"x-internal-secret": SECRET},
+            }
+        }
+    )
+    tools = await client.get_tools()
+    out = await tools[0].ainvoke({"url": "https://example.com"})
+    assert "No readable text" in str(out)

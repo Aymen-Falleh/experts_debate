@@ -124,3 +124,24 @@ async def test_rebuttal_skips_grounding() -> None:
     )
     assert g.calls == 0
     assert out["grounding_used"] == []
+
+
+class SlowGrounder:
+    async def gather(self, *, role, idea, links, debate_id):
+        import asyncio
+
+        await asyncio.sleep(5)
+        return "never", []
+
+
+async def test_research_over_budget_still_answers(monkeypatch) -> None:
+    from experts_shared import settings
+
+    monkeypatch.setenv("GROUNDING_BUDGET_SECONDS", "0.05")
+    settings.get_settings.cache_clear()
+    app = create_app(
+        load_role("marketing"), BASE, fake_chain_factory, secret=SECRET, grounder=SlowGrounder()
+    )
+    out = await _ask(app, {"debate_id": "d", "idea": "dog walkers marketplace"})
+    assert out["grounding_used"] == []
+    assert "ctx=False" in out["summary"]  # answered without research notes

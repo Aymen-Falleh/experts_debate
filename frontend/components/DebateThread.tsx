@@ -4,7 +4,7 @@ import { StatusBadge } from "./StatusBadge";
 import { VerdictCard } from "./VerdictCard";
 
 export function DebateThread({ view }: { view: DebateView }) {
-  const waiting = view.status === "queued" || view.status === "running";
+  const waiting = (view.status === "queued" || view.status === "running") && !view.verdict;
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-2">
