@@ -126,3 +126,25 @@ async def test_resume_after_crash_does_not_redo_agent_calls(repo, make_gateway, 
     d = await repo.get(debate_id)
     assert d.status == "completed"
     assert len(calls) == first_run_calls  # agents were NOT called again
+
+
+async def test_failed_synthesis_degrades_instead_of_failing_the_debate(
+    repo, make_gateway, urls
+) -> None:
+    from langchain_core.runnables import RunnableLambda
+
+    class BoomLLM(StubLLM):
+        def with_structured_output(self, schema, **kw):
+            if schema.__name__ == "Verdict":
+
+                def boom(_):
+                    raise RuntimeError("model wrote prose")
+
+                return RunnableLambda(boom)
+            return super().with_structured_output(schema, **kw)
+
+    d, _ = await run(repo, make_gateway(), urls, llm=BoomLLM())
+    assert d.status == "completed"
+    assert d.verdict_confidence == 0.0
+    assert "could not be generated" in d.verdict
+    assert len(msgs(d)) == 4  # the transcript is preserved

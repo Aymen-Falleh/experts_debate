@@ -22,7 +22,7 @@ class StubLLM:
         self.fail_selection = fail_selection
         self.synth_prompt = ""
 
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, **_kwargs):
         if schema is Selection:
 
             def sel(pv):

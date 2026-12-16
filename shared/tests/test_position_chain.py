@@ -12,7 +12,7 @@ class StubLLM:
         self.seen = None
         self.summary = summary
 
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, **_kwargs):
         def _call(prompt_value):
             self.seen = prompt_value.to_string()
             return schema(stance="support", summary=self.summary, reasons=["a"], confidence=0.7)

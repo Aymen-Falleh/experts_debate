@@ -28,6 +28,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from app.scoring import compute_scores
 from experts_shared.llm import get_chat_model
+from experts_shared.structured import structured
 from experts_shared.tracing import get_langfuse
 
 HERE = Path(__file__).parent
@@ -68,7 +69,7 @@ async def main(args) -> None:
     items = json.loads((HERE / "ideas.json").read_text())[: args.limit]
     judge = ChatPromptTemplate.from_messages(
         [("system", JUDGE_SYSTEM), ("human", "{t}")]
-    ) | get_chat_model(temperature=0).with_structured_output(Judgement)
+    ) | structured(get_chat_model(temperature=0), Judgement)
     rows = []
     async with httpx.AsyncClient(base_url=args.api, timeout=30) as http:
         for item in items:  # sequential on purpose: respects Groq's free-tier rate limits

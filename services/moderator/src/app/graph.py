@@ -19,6 +19,7 @@ from app.a2a_client import AgentGateway, CardInfo
 from app.repo import DebateRepo
 from experts_shared.prompt_store import get_prompt_text
 from experts_shared.schemas import Selection, Verdict
+from experts_shared.structured import structured
 from experts_shared.tracing import build_run_config
 
 log = logging.getLogger(__name__)
@@ -93,7 +94,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             raise RuntimeError("no agents reachable")
 
         experts = "\n".join(f"- {n}: {c.describe()}" for n, c in candidates.items())
-        chain = select_prompt() | deps.llm.with_structured_output(Selection)
+        chain = select_prompt() | structured(deps.llm, Selection)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="select_agents")
         try:
             sel = cast(
@@ -179,14 +180,24 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             if missing
             else ""
         )
-        chain = synth_prompt() | deps.llm.with_structured_output(Verdict)
+        chain = synth_prompt() | structured(deps.llm, Verdict)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="synthesize")
-        v = cast(
-            Verdict,
-            await chain.ainvoke(
-                {"idea": state["idea"], "transcript": "\n".join(lines), "missing": note}, cfg
-            ),
-        )
+        try:
+            v = cast(
+                Verdict,
+                await chain.ainvoke(
+                    {"idea": state["idea"], "transcript": "\n".join(lines), "missing": note}, cfg
+                ),
+            )
+        except Exception:
+            # never lose a finished debate to one bad generation: degrade to an honest stub
+            log.exception("synthesis failed after retries; returning a low-confidence verdict")
+            v = Verdict(
+                verdict="The panel debated this idea but the final verdict could not be generated. "
+                "Read the transcript above for each expert's position.",
+                confidence=0.0,
+                dissent_summary="Verdict generation failed; see the individual positions.",
+            )
         confidence = v.confidence * (len(ok_agents) / len(state["selected"]))  # hard cap
         return {
             "verdict": {
