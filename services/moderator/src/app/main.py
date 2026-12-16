@@ -1,5 +1,6 @@
 """Process entrypoint: wires settings, DB, LLM, A2A gateway, checkpointer and the API."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -40,10 +41,18 @@ def app_from_env() -> FastAPI:
     runner = DebateRunner(deps, bus=bus)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with postgres_checkpointer() as cp:
             runner.set_checkpointer(cp)
+            tasks: set[asyncio.Task] = app.state.background
+            # Listed before serving, so a new debate is never mistaken for an interrupted one.
+            tasks.add(asyncio.create_task(runner.recover(await repo.list_unfinished())))
             yield
+            # Cancel before the checkpointer closes: otherwise running debates would hit a closed
+            # connection and be saved as failed instead of being recovered on the next start.
+            for t in tasks:
+                t.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     return create_api(
         repo,

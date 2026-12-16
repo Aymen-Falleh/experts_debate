@@ -1,4 +1,5 @@
 import asyncio
+import threading
 
 from langgraph.checkpoint.memory import MemorySaver
 
@@ -148,3 +149,23 @@ async def test_failed_synthesis_degrades_instead_of_failing_the_debate(
     assert d.verdict_confidence == 0.0
     assert "could not be generated" in d.verdict
     assert len(msgs(d)) == 4  # the transcript is preserved
+
+
+async def test_slow_langfuse_does_not_delay_completion(
+    repo, make_gateway, urls, monkeypatch
+) -> None:
+    release = threading.Event()
+    monkeypatch.setattr("app.runner.publish_scores", lambda *a: release.wait(10))
+    runner = DebateRunner(
+        Deps(llm=StubLLM(), gateway=make_gateway(), agent_urls=urls, repo=repo), MemorySaver()
+    )
+    debate_id = await repo.create(IDEA, [])
+    task = asyncio.create_task(runner.run(debate_id, IDEA, []))
+    try:
+        async with asyncio.timeout(5):
+            events = [e async for e in runner.bus.subscribe(str(debate_id))]
+        assert events[-1] == {"type": "done", "status": "completed", "error": None}
+        assert not task.done()  # scores are still being sent
+    finally:
+        release.set()
+        await task

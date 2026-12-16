@@ -74,6 +74,16 @@ class DebateRepo:
             )
             return (await s.execute(q)).scalar_one_or_none()
 
+    async def list_unfinished(self) -> list[Debate]:
+        """Debates a previous process left behind, oldest first."""
+        async with self.sessions() as s:
+            q = (
+                select(Debate)
+                .where(Debate.status.in_(("queued", "running")))
+                .order_by(Debate.created_at)
+            )
+            return list((await s.execute(q)).scalars())
+
     async def count_since(self, since: datetime) -> int:
         async with self.sessions() as s:
             q = select(func.count()).select_from(Debate).where(Debate.created_at >= since)

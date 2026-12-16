@@ -65,4 +65,4 @@ evals/                  idea set, LLM-judge runner, prompt sync
 ```
 
 ## Known limits (MVP)
-No accounts (history is per-browser); debates run in-process (a restart interrupts running ones, resumable via checkpoint); image upload is accepted by the API but not yet used by agents; `read_url` has a small DNS-rebinding window between validation and connect; Langfuse needs ~3 GB RAM. Post-MVP ideas: Auth.js + per-user limits, Celery/Redis worker, animated landing page, public deploy, human-in-the-loop interrupts.
+No accounts (history is per-browser); debates run in-process (after a restart, unfinished ones under an hour old resume automatically from their checkpoint); image upload is accepted by the API but not yet used by agents; `read_url` has a small DNS-rebinding window between validation and connect; Langfuse needs ~3 GB RAM. Post-MVP ideas: Auth.js + per-user limits, Celery/Redis worker, animated landing page, public deploy, human-in-the-loop interrupts.

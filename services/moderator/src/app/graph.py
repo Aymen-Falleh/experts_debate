@@ -62,6 +62,7 @@ MODERATOR_PROMPT_DEFAULTS = {
 }
 
 
+# The prompt lookups may block on Langfuse, so the graph nodes call them in a thread.
 def select_prompt() -> ChatPromptTemplate:
     sys = get_prompt_text("moderator-select-system", SELECT_SYSTEM)
     return ChatPromptTemplate.from_messages([("system", sys), ("human", "Idea:\n{idea}")])
@@ -94,7 +95,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             raise RuntimeError("no agents reachable")
 
         experts = "\n".join(f"- {n}: {c.describe()}" for n, c in candidates.items())
-        chain = select_prompt() | structured(deps.llm, Selection)
+        chain = await asyncio.to_thread(select_prompt) | structured(deps.llm, Selection)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="select_agents")
         try:
             sel = cast(
@@ -180,7 +181,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             if missing
             else ""
         )
-        chain = synth_prompt() | structured(deps.llm, Verdict)
+        chain = await asyncio.to_thread(synth_prompt) | structured(deps.llm, Verdict)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="synthesize")
         try:
             v = cast(

@@ -42,6 +42,8 @@ export function applyEvent(v: DebateView, e: StreamEvent): DebateView {
       rounds.push(round);
       rounds.sort((a, b) => a.round - b.round);
     }
+    // Replace, not append: a reconnected stream replays earlier events.
+    round.messages = round.messages.filter((m) => m.agent !== e.agent);
     round.messages.push({
       agent: e.agent,
       availability: e.availability ?? "ok",

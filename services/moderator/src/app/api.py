@@ -105,6 +105,7 @@ def create_api(
     limiter = Limiter(key_func=get_remote_address)  # behind a proxy, use X-Forwarded-For
     app.state.limiter = limiter
     background: set[asyncio.Task] = set()  # strong refs so tasks aren't garbage-collected
+    app.state.background = background  # lifespan adds recovery and cancels on shutdown
 
     @app.exception_handler(RateLimitExceeded)
     async def _rl(_: Request, exc: RateLimitExceeded):
