@@ -34,6 +34,19 @@ from experts_shared.tracing import get_langfuse
 HERE = Path(__file__).parent
 
 
+def usable(row: dict) -> bool:
+    """Every expert answered. Rows hit by rate limits would measure the quota, not the prompts."""
+    return row["status"] == "completed" and row["scores"].get("availability_ratio") == 1.0
+
+
+def save(label: str, rows: list[dict]) -> dict[str, float]:
+    summary = summarize([r["scores"] for r in rows])
+    out = HERE / "results" / f"{label}.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps({"label": label, "summary": summary, "rows": rows}, indent=2))
+    return summary
+
+
 async def run_one(http: httpx.AsyncClient, item: dict, judge, max_wait: float) -> dict:
     r = await http.post("/api/debates", json={"idea_text": item["idea"]})
     r.raise_for_status()
@@ -67,19 +80,23 @@ async def run_one(http: httpx.AsyncClient, item: dict, judge, max_wait: float) -
 
 async def main(args) -> None:
     items = json.loads((HERE / "ideas.json").read_text())[: args.limit]
+    out = HERE / "results" / f"{args.label}.json"
+    rows: list[dict] = []
+    if args.resume and out.exists():
+        rows = [r for r in json.loads(out.read_text())["rows"] if usable(r)]
+        items = [i for i in items if i["id"] not in {r["id"] for r in rows}]
+    summary = summarize([r["scores"] for r in rows])
     judge = ChatPromptTemplate.from_messages(
         [("system", JUDGE_SYSTEM), ("human", "{t}")]
     ) | structured(get_chat_model(temperature=0), Judgement)
-    rows = []
     async with httpx.AsyncClient(base_url=args.api, timeout=30) as http:
-        for item in items:  # sequential on purpose: respects Groq's free-tier rate limits
+        for n, item in enumerate(items):  # sequential, with pauses for the per-minute limits
+            if n:
+                await asyncio.sleep(args.pause)
             row = await run_one(http, item, judge, args.timeout)
             print(f"{row['id']:<18}{row['status']:<11}{row['scores']}")
             rows.append(row)
-    summary = summarize([r["scores"] for r in rows])
-    out = HERE / "results" / f"{args.label}.json"
-    out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({"label": args.label, "summary": summary, "rows": rows}, indent=2))
+            summary = save(args.label, rows)  # after every debate: quota is too scarce to lose
     lf = get_langfuse()
     if lf:
         lf.flush()
@@ -92,6 +109,8 @@ if __name__ == "__main__":
     ap.add_argument("--label", default="baseline")
     ap.add_argument("--limit", type=int, default=12)
     ap.add_argument("--timeout", type=float, default=240)
+    ap.add_argument("--pause", type=float, default=60, help="seconds between debates")
+    ap.add_argument("--resume", action="store_true", help="only redo missing or rate-limited ideas")
     ap.add_argument("--compare", nargs=2, metavar=("A", "B"))
     a = ap.parse_args()
     if a.compare:

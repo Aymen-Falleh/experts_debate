@@ -22,9 +22,10 @@ class Broken(GenericFakeChatModel):
 
 
 def _install(monkeypatch, primary, secondary):
-    built = iter([primary, secondary])
+    built = iter([primary, secondary, primary, secondary])
     monkeypatch.setattr(llm, "_build", lambda *a, **k: next(built))
     monkeypatch.setenv("GROQ_API_KEY_FALLBACK", "fallback-key")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "")
     settings.get_settings.cache_clear()
 
 
@@ -47,5 +48,34 @@ def test_non_rate_limit_errors_are_not_masked(monkeypatch) -> None:
 def test_no_fallback_key_returns_plain_model(monkeypatch) -> None:
     monkeypatch.setattr(llm, "_build", lambda *a, **k: GenericFakeChatModel(messages=iter([])))
     monkeypatch.setenv("GROQ_API_KEY_FALLBACK", "")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "")
     settings.get_settings.cache_clear()
     assert not hasattr(llm.get_chat_model(), "fallbacks")
+
+
+def test_failover_order_is_keys_then_smaller_model_then_waiting(monkeypatch) -> None:
+    built = []
+
+    def record(model, key, _temperature, max_retries):
+        built.append((model, key, max_retries))
+        return GenericFakeChatModel(messages=iter([]))
+
+    monkeypatch.setattr(llm, "_build", record)
+    for k, v in {
+        "GROQ_API_KEY": "k1",
+        "GROQ_API_KEY_FALLBACK": "k2",
+        "LLM_AGENT_MODEL": "big",
+        "LLM_FALLBACK_MODEL": "small",
+        "LLM_MAX_RETRIES": "4",
+    }.items():
+        monkeypatch.setenv(k, v)
+    settings.get_settings.cache_clear()
+    llm.get_chat_model(agent=True)
+    assert built == [
+        ("big", "k1", 0),
+        ("big", "k2", 0),
+        ("small", "k1", 0),
+        ("small", "k2", 0),
+        ("big", "k1", 4),  # everything is limited: wait for the per-minute window
+        ("big", "k2", 4),
+    ]

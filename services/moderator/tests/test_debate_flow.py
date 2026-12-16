@@ -82,7 +82,7 @@ async def test_agent_timeout_marks_unavailable(repo, make_gateway, urls) -> None
     gw.ask = slow
     d, _ = await run(repo, gw, urls, agent_timeout=0.05)
     assert all(m.availability == "unavailable" for m in msgs(d).values())
-    assert d.verdict_confidence == 0.0
+    assert d.status == "failed" and d.verdict_confidence is None
 
 
 async def test_no_agents_reachable_marks_debate_failed(repo, make_gateway, urls) -> None:
@@ -178,3 +178,22 @@ async def test_unexpected_failure_hides_internals(repo, make_gateway, urls, monk
     monkeypatch.setattr(repo, "save_result", broken)
     d, _ = await run(repo, make_gateway(), urls)
     assert d.status == "failed" and "secret" not in d.error and "try again" in d.error
+
+
+async def test_debate_without_any_answer_fails_instead_of_inventing_a_verdict(
+    repo, make_gateway, urls
+) -> None:
+    gw = make_gateway()
+
+    async def limited(url, payload):
+        raise RuntimeError("429")
+
+    gw.ask = limited
+    d, _ = await run(repo, gw, urls)
+    assert d.status == "failed" and d.verdict is None
+    assert "None of the experts could answer" in d.error
+
+
+async def test_verdict_prompt_shows_each_stance(repo, make_gateway, urls) -> None:
+    _, llm = await run(repo, make_gateway(), urls)
+    assert "[round 1] engineer: [support]" in llm.synth_prompt

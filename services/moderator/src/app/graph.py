@@ -25,6 +25,11 @@ from experts_shared.tracing import build_run_config
 log = logging.getLogger(__name__)
 
 
+def _with_stance(position: dict[str, Any]) -> str:
+    stance = position.get("stance")
+    return f"[{stance}] {position['summary']}" if stance else position["summary"]
+
+
 class DebateError(Exception):
     """A failure whose message is written for the user and safe to show in the UI."""
 
@@ -58,7 +63,9 @@ SELECT_SYSTEM = (
 SYNTH_SYSTEM = (
     "You are the moderator. Given the experts' positions across all rounds, produce a "
     "final recommendation (max 120 words), a confidence in [0,1], and a short summary of "
-    "the main dissent. {missing}"
+    "the main dissent. Weigh the arguments, not the number of votes. For the dissent, state the "
+    "strongest argument against your recommendation fairly and name the expert who made it; if "
+    "nobody disagreed, say so instead of inventing a disagreement. {missing}"
 )
 MODERATOR_PROMPT_DEFAULTS = {
     "moderator-select-system": SELECT_SYSTEM,
@@ -120,7 +127,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
         prior = None
         if rnd > 1:
             prior = {
-                r["agent"]: r["position"]["summary"]
+                r["agent"]: _with_stance(r["position"])
                 for r in state["results"]
                 if r["round"] == rnd - 1 and r.get("position")
             }
@@ -175,10 +182,15 @@ def build_graph(deps: Deps, checkpointer: Any = None):
     async def synthesize(state: DebateState) -> dict[str, Any]:
         results = state["results"]
         ok_agents = {r["agent"] for r in results if r["availability"] == "ok"}
+        if not ok_agents:  # nothing was debated, so a verdict would be made up
+            raise DebateError(
+                "None of the experts could answer. The free model quota may be used up for now; "
+                "please try again later."
+            )
         missing = [a for a in state["selected"] if a not in ok_agents]
         lines = []
         for r in sorted(results, key=lambda r: (r["round"], r["agent"])):
-            body = r["position"]["summary"] if r["position"] else "UNAVAILABLE"
+            body = _with_stance(r["position"]) if r["position"] else "UNAVAILABLE"
             lines.append(f"[round {r['round']}] {r['agent']}: {body}")
         note = (
             f"These experts never responded, so lower confidence accordingly: {', '.join(missing)}."

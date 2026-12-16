@@ -38,3 +38,20 @@ async def test_failures_are_not_cached() -> None:
     assert await svc.search("q") == []
     state["fail"] = False
     assert len(await svc.search("q")) == 1
+
+
+async def test_redirect_paths_are_not_returned_as_links() -> None:
+    svc = SearchService(backend=lambda q, n: [{"title": "T", "href": "/go/v1/abc", "body": "b"}])
+    assert await svc.search("q") == [{"title": "T", "url": "", "snippet": "b"}]
+
+
+async def test_search_retries_another_engine_for_real_links(monkeypatch) -> None:
+    import ddgs
+
+    class Fake:
+        def text(self, query, max_results, backend):
+            href = "/go/v1/abc" if backend == "auto" else "https://real.test"
+            return [{"title": backend, "href": href, "body": ""}]
+
+    monkeypatch.setattr(ddgs, "DDGS", Fake)
+    assert [r["url"] for r in await SearchService().search("q")] == ["https://real.test"]

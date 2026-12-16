@@ -9,7 +9,10 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_api_key_fallback: str = ""  # used only when the primary key hits a rate limit
     llm_model: str = "openai/gpt-oss-120b"  # moderator: selection + synthesis
-    llm_agent_model: str = "openai/gpt-oss-20b"  # specialists; separate Groq daily bucket
+    llm_agent_model: str = "openai/gpt-oss-120b"  # specialists
+    # Used when every key is rate limited on the main model: its daily quota is separate. Smaller
+    # and less reliable at structured output, so it is not the first choice. Empty disables it.
+    llm_fallback_model: str = "openai/gpt-oss-20b"
     llm_reasoning_effort: str = "low"  # gpt-oss reasoning tokens count against the free daily cap
     llm_timeout_seconds: float = 45.0
     llm_max_retries: int = 4

@@ -10,8 +10,23 @@ CACHE_MAX = 256
 
 def _ddgs_text(query: str, max_results: int) -> list[dict[str, Any]]:
     from ddgs import DDGS
+    from ddgs.exceptions import DDGSException
 
-    return list(DDGS().text(query, max_results=max_results))
+    results: list[dict[str, Any]] = []
+    # "auto" mixes engines, and some return redirect paths ("/go/v1/...") instead of page links.
+    # Yahoo returned real links when checked, so it gets a second try.
+    for engine in ("auto", "yahoo"):
+        try:
+            results = DDGS().text(query, max_results=max_results, backend=engine) or results
+        except DDGSException:
+            continue
+        if any(_is_link(r.get("href", "")) for r in results):
+            break
+    return results
+
+
+def _is_link(url: str) -> bool:
+    return url.startswith(("http://", "https://"))
 
 
 class SearchService:
@@ -32,9 +47,15 @@ class SearchService:
         except Exception:
             return []  # grounding is optional: failure degrades to "no results"
         results = [
-            {"title": r.get("title", ""), "url": r.get("href", ""), "snippet": r.get("body", "")}
+            {
+                "title": r.get("title", ""),
+                "url": r.get("href", "") if _is_link(r.get("href", "")) else "",
+                "snippet": r.get("body", ""),
+            }
             for r in raw
         ]
+        if not results:
+            return []  # may be a temporary block, so do not remember it
         self._cache[key] = (time.monotonic(), results)
         if len(self._cache) > CACHE_MAX:
             self._cache.popitem(last=False)

@@ -59,3 +59,31 @@ def test_scores_sent_with_session_id(monkeypatch) -> None:
             "data_type": "NUMERIC",
         }
     ]
+
+
+def test_groupthink_scores() -> None:
+    def say(agent, round_, stance, text):
+        return {
+            "agent": agent,
+            "round": round_,
+            "availability": "ok",
+            "position": {"summary": text, "stance": stance},
+        }
+
+    same = "the margins are far too thin to work"
+    s = compute_scores(
+        [
+            say("sales", 1, "support", "a"),
+            say("product", 1, "oppose", "b"),
+            say("sales", 2, "oppose", same),
+            say("product", 2, "oppose", same),
+        ],
+        {"verdict": "x"},
+    )
+    assert s["stance_change_rate"] == 0.5
+    assert s["round2_unanimous"] == 1.0 and s["round2_overlap"] == 1.0
+
+    distinct = compute_scores(
+        [say("sales", 2, "support", "buyers pay early"), say("product", 2, "oppose", same)], None
+    )
+    assert distinct["round2_unanimous"] == 0.0 and distinct["round2_overlap"] == 0.0

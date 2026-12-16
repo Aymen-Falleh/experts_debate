@@ -30,8 +30,21 @@ def build_prompt(*, rebuttal: bool) -> ChatPromptTemplate:
     )
 
 
-def format_context(prior_positions: dict[str, str] | None) -> str:
+REBUTTAL_RULES = """\
+This is the rebuttal round. Pick the argument above that matters most from your field, name the
+expert who made it, and answer it with something that has not been said yet.
+Keep your stance unless a specific argument changes your mind; if one does, name that argument.
+Agreement among the others is not a reason to change. Do not repeat points already made."""
+
+
+def format_context(prior_positions: dict[str, str] | None, me: str | None = None) -> str:
+    """Round-1 positions as seen by the expert `me`, who must be able to tell its own apart."""
     if not prior_positions:
         return ""
-    lines = "\n".join(f"- {name}: {text}" for name, text in prior_positions.items())
-    return f"Other experts said in round 1:\n{lines}\nRebut or concede specific points.\n\n"
+    others = [f"- {name}: {text}" for name, text in prior_positions.items() if name != me]
+    parts = []
+    if me in prior_positions:
+        parts.append(f"Your own round 1 position: {prior_positions[me]}")
+    if others:
+        parts.append("The other experts said in round 1:\n" + "\n".join(others))
+    return "\n\n".join([*parts, REBUTTAL_RULES]) + "\n\n"

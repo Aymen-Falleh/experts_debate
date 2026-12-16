@@ -57,7 +57,7 @@ class ExpertExecutor(AgentExecutor):
                 )
             except TimeoutError:
                 log.warning("research budget exceeded; answering without notes")
-        prompt_ctx = format_context(prior)
+        prompt_ctx = format_context(prior, me=self.role.id)
         if notes:
             prompt_ctx = f"Research notes (from tools):\n{notes}\n\n{prompt_ctx}"
         position = await chain.ainvoke(

@@ -55,3 +55,13 @@ def test_position_validation_rejects_bad_confidence() -> None:
 
     with pytest.raises(ValidationError):
         Position(stance="support", summary="x", reasons=["a"], confidence=1.5)
+
+
+def test_rebuttal_context_separates_own_position_from_the_others() -> None:
+    ctx = format_context(
+        {"sales": "[support] Good margins", "engineer": "[oppose] Hard"}, me="sales"
+    )
+    own, others = ctx.split("The other experts said in round 1:")
+    assert "Your own round 1 position: [support] Good margins" in own
+    assert "engineer: [oppose] Hard" in others and "Good margins" not in others
+    assert "Keep your stance unless" in ctx

@@ -112,6 +112,8 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://debate:debate@postgres:5432/debate
       LANGFUSE_HOST: http://langfuse-web:3000
+      # raise for an eval run: RATE_LIMIT_DEBATES_PER_IP_PER_HOUR=50 docker compose up -d moderator
+      RATE_LIMIT_DEBATES_PER_IP_PER_HOUR: ${RATE_LIMIT_DEBATES_PER_IP_PER_HOUR:-5}
       AGENT_MARKETING_URL: http://agent-marketing:8000
       AGENT_SALES_URL: http://agent-sales:8000
       AGENT_PRODUCT_URL: http://agent-product:8000

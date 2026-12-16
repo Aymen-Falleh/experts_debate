@@ -12,30 +12,36 @@ from experts_shared.settings import get_settings
 def get_chat_model(
     *, temperature: float = 0.4, model: str | None = None, agent: bool = False
 ) -> BaseChatModel:
+    """The configured model, failing over on rate limits: second key first (same quality), then
+    the fallback model, whose free daily quota is separate. If all of them are limited, it is
+    usually the per-minute limit, so go back to the first model and wait for it (the client
+    honours Groq's retry-after of a few seconds). Errors other than rate limits surface."""
     s = get_settings()
-    primary = _build(s.groq_api_key, temperature, model, agent)
-    if not s.groq_api_key_fallback:
-        return primary
-    # Rate-limit failover only (other errors should surface). with_fallbacks proxies
-    # with_structured_output/bind_tools so callers can use the result like a normal model.
-    # Typed as BaseChatModel for callers; RunnableWithFallbacks proxies the chat-model methods.
+    first = model or (s.llm_agent_model if agent else s.llm_model)
+    models = [first] + [m for m in [s.llm_fallback_model] if m and m != first]
+    keys = [s.groq_api_key] + [k for k in [s.groq_api_key_fallback] if k]
+    waiting = [(first, k, s.llm_max_retries) for k in keys]
+    immediate = [(m, k, 0) for m in models for k in keys]
+    options = waiting if len(immediate) == 1 else immediate + waiting
+    built = [_build(m, k, temperature, retries) for m, k, retries in options]
+    if len(built) == 1:
+        return built[0]
+    # Typed as BaseChatModel for callers: RunnableWithFallbacks proxies the chat-model methods
+    # (with_structured_output, bind_tools), so the result is used like a normal model.
     return cast(
         BaseChatModel,
-        primary.with_fallbacks(
-            [_build(s.groq_api_key_fallback, temperature, model, agent)],
-            exceptions_to_handle=(groq.RateLimitError,),
-        ),
+        built[0].with_fallbacks(built[1:], exceptions_to_handle=(groq.RateLimitError,)),
     )
 
 
-def _build(api_key: str, temperature: float, model: str | None, agent: bool) -> BaseChatModel:
+def _build(model: str, api_key: str, temperature: float, max_retries: int) -> BaseChatModel:
     s = get_settings()
     # init_chat_model keeps us provider-agnostic: "groq:<id>" today, anything else tomorrow.
     return init_chat_model(
-        model or f"groq:{s.llm_agent_model if agent else s.llm_model}",
+        f"groq:{model}",
         temperature=temperature,
         api_key=api_key or None,
         timeout=s.llm_timeout_seconds,
         reasoning_effort=s.llm_reasoning_effort,
-        max_retries=s.llm_max_retries,  # exponential backoff on 429s from the free tier
+        max_retries=max_retries,
     )
