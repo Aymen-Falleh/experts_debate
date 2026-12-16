@@ -3,11 +3,12 @@ import { Sidebar } from "@/components/Sidebar";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen">
-      <Suspense fallback={<aside className="w-72 shrink-0 border-r border-line bg-surface" />}>
+    <div className="shell">
+      <a href="#page" className="skip">Skip to the debate</a>
+      <Suspense fallback={<aside className="cover" data-open="true" />}>
         <Sidebar />
       </Suspense>
-      <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+      <main id="page" className="min-w-0 flex-1">{children}</main>
     </div>
   );
 }

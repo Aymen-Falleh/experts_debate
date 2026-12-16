@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { ApiDebate } from "../lib/types";
+import type { ApiDebate, Stance } from "../lib/types";
 import { expect, IDEA, submitIdea, test } from "./fixtures";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -10,7 +10,7 @@ const debate = (over: Partial<ApiDebate> = {}): ApiDebate => ({
   verdict: null, verdict_confidence: null, dissent_summary: null, error: null, rounds: [], ...over,
 });
 
-const message = (agent: string, content: string, stance: string) => ({
+const message = (agent: string, content: string, stance: Stance) => ({
   agent, content, availability: "ok" as const, position: { stance }, grounding_used: [{ tool: "search" }],
 });
 
@@ -64,21 +64,25 @@ test("a shared link opens a finished debate and survives a reload", async ({ pag
   await expect(page.getByRole("region", { name: "Final verdict" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("region", { name: "Final verdict" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Round 2" })).toContainText("Still worth it");
+  await expect(page.getByRole("region", { name: /Act two/ })).toContainText("Still worth it");
 });
 
-test("invalid input cannot be submitted", async ({ page }) => {
+test("invalid input explains what to fix and sends nothing", async ({ page }) => {
   await mockApi(page, [completed]);
+  let posts = 0;
+  page.on("request", (r) => r.method() === "POST" && posts++);
   await page.goto("/new");
   const start = page.getByRole("button", { name: "Start debate" });
-  await expect(start).toBeDisabled();
-  await page.getByLabel(/Your idea/).fill("short");
-  await expect(start).toBeDisabled();
+  const alert = page.locator("main").getByRole("alert");
+  await start.click();
+  await expect(alert).toContainText("at least 10 characters");
+  await expect(page.getByLabel(/Your idea/)).toBeFocused();
   await page.getByLabel(/Your idea/).fill(IDEA);
-  await expect(start).toBeEnabled();
   await page.getByLabel(/Links/).fill(["a", "b", "c", "d"].map((h) => `https://${h}.co`).join("\n"));
-  await expect(page.getByText("Use at most 3 links.")).toBeVisible();
-  await expect(start).toBeDisabled();
+  await start.click();
+  await expect(alert).toContainText("Use at most 3 links.");
+  await expect(page.getByLabel(/Links/)).toBeFocused();
+  expect(posts).toBe(0);
 });
 
 for (const [name, status, detail, shown] of [
@@ -92,7 +96,7 @@ for (const [name, status, detail, shown] of [
         ? r.fulfill({ status, headers: cors, json: { detail } })
         : r.fulfill({ headers: cors, json: [] }),
     );
-    await submitIdea(page, IDEA, ["example.com"]);
+    await submitIdea(page, IDEA, ["https://example.com"]);
     await expect(page.locator("main").getByRole("alert")).toContainText(shown);
     await expect(page).toHaveURL(/\/new$/);
   });
@@ -102,4 +106,49 @@ test("a failed debate shows its error message", async ({ page }) => {
   await mockApi(page, [debate({ status: "failed", error: "None of the experts could be reached." })]);
   await page.goto(`/debate/${ID}`);
   await expect(page.locator("main").getByRole("alert")).toContainText("None of the experts could be reached.");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
+});
+
+test("following one expert folds the others", async ({ page }) => {
+  await mockApi(page, [completed]);
+  await page.goto(`/debate/${ID}`);
+  await page.getByRole("button", { name: /^Engineer/ }).click();
+  await expect(page.getByText("Walkers will pay")).toHaveCount(0);
+  await expect(page.getByText("GPS is hard")).toBeVisible();
+});
+
+test("the theme choice is remembered", async ({ page }) => {
+  await mockApi(page, [completed]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/new");
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+  await page.getByRole("button", { name: "Switch between light and dark" }).click();
+  const dark = await background();
+  expect(dark).not.toBe(light);
+  await page.reload();
+  expect(await background()).toBe(dark);
+});
+
+test("works on a phone: no sideways scroll, history in a drawer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApi(page, [completed]);
+  await page.goto(`/debate/${ID}`);
+  await expect(page.getByRole("region", { name: "Final verdict" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Open history" }).click();
+  await expect(page.getByRole("dialog", { name: "History" }).getByRole("link", { name: "New debate" })).toBeVisible();
+});
+
+test("source links keep a readable width on a laptop", async ({ page }) => {
+  await mockApi(page, [{ ...completed, rounds: [{ round: 1, messages: [{
+    ...message("sales", "Walkers will pay. ".repeat(20), "support"),
+    grounding_used: [{ tool: "search", sources: [{ url: "https://marketing-research.example.com/a", title: "A" }] }],
+  }] }] }]);
+  for (const width of [1024, 1280, 1366, 1600]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/debate/${ID}`);
+    const box = await page.getByRole("complementary", { name: "Sales sources" }).boundingBox();
+    expect(box!.width, `at ${width}px`).toBeGreaterThanOrEqual(140);
+  }
 });

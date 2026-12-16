@@ -11,3 +11,5 @@ node_modules/
 .next/
 .DS_Store
 evals/results/
+.impeccable/questions/
+.impeccable/review/

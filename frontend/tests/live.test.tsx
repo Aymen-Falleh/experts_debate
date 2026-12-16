@@ -2,9 +2,12 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DebateLive } from "@/components/DebateLive";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 class FakeEventSource {
   static all: FakeEventSource[] = [];
   onerror: (() => void) | null = null;
+  onopen: (() => void) | null = null;
   closed = false;
   private handlers: Record<string, (e: MessageEvent) => void> = {};
   constructor() {
@@ -49,10 +52,12 @@ it("keeps the transcript and reconnects when the server restarts mid-debate", as
   fetchMock.mockRejectedValueOnce(new Error("server down"));
   act(() => FakeEventSource.all[0].onerror!());
   expect(FakeEventSource.all[0].closed).toBe(true);
+  expect(screen.getByRole("alert")).toHaveTextContent("Reconnecting");
   await flush(2000); // first retry fails
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   await flush(2000); // second one connects
   expect(FakeEventSource.all).toHaveLength(2);
+  act(() => FakeEventSource.all[1].onopen!());
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
   act(() => FakeEventSource.all[1].emit(round1)); // replayed event must not duplicate the message
   expect(screen.getAllByText("Good margins")).toHaveLength(1);

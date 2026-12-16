@@ -19,7 +19,7 @@ export const test = base.extend<{ allowedErrors: RegExp[] }>({
 });
 
 async function expectStyled(page: Page) {
-  const link = page.getByRole("link", { name: "New debate" });
+  const link = page.locator("a.btn").first(); // in the DOM at every width
   const background = await link.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(background, "stylesheet is missing").not.toBe("rgba(0, 0, 0, 0)");
 }

@@ -34,6 +34,8 @@ def _describe(node: str, update: dict[str, Any] | None) -> dict[str, Any]:
             round=r.get("round"),
             availability=r.get("availability"),
             summary=pos["summary"] if pos else None,
+            position=pos,
+            grounding_used=r.get("grounding_used"),
         )
     elif node == "synthesize":
         ev["verdict"] = update.get("verdict")

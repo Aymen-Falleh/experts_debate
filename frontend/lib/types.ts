@@ -1,12 +1,19 @@
 export type Availability = "ok" | "unavailable";
 export type Status = "queued" | "running" | "completed" | "failed";
+export type Stance = "support" | "mixed" | "oppose";
 
+export interface Source {
+  url: string;
+  title: string;
+}
 export interface AgentMsg {
   agent: string;
   availability: Availability;
   content: string;
-  stance?: string | null;
-  grounded?: boolean;
+  stance?: Stance | null;
+  reasons?: string[];
+  researched?: boolean;
+  sources?: Source[];
 }
 export interface RoundView {
   round: number;
@@ -20,6 +27,7 @@ export interface Verdict {
 export interface DebateView {
   id: string;
   idea: string;
+  links: string[];
   status: Status;
   selected: string[];
   rounds: RoundView[];
@@ -27,11 +35,22 @@ export interface DebateView {
   error: string | null;
 }
 
+export interface ApiPosition {
+  stance?: Stance;
+  reasons?: string[];
+}
+export interface ApiGrounding {
+  tool?: string;
+  summary?: string;
+  sources?: Source[];
+}
+
 /** Shape returned by GET /api/debates/{id} */
 export interface ApiDebate {
   id: string;
   created_at: string;
   idea_text: string;
+  idea_links?: string[];
   status: Status;
   selected_agents: string[];
   verdict: string | null;
@@ -44,8 +63,8 @@ export interface ApiDebate {
       agent: string;
       availability: Availability;
       content: string;
-      position: { stance?: string } | null;
-      grounding_used: unknown[] | null;
+      position: ApiPosition | null;
+      grounding_used: ApiGrounding[] | null;
     }[];
   }[];
 }
@@ -53,5 +72,6 @@ export interface ApiDebate {
 export type StreamEvent =
   | { type: "status"; status: Status }
   | { type: "node"; node: string; selected?: string[]; agent?: string; round?: number;
-      availability?: Availability; summary?: string | null; verdict?: Verdict | null }
+      availability?: Availability; summary?: string | null; position?: ApiPosition | null;
+      grounding_used?: ApiGrounding[] | null; verdict?: Verdict | null }
   | { type: "done"; status: Status; error: string | null };

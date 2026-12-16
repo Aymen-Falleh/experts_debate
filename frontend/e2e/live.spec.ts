@@ -10,7 +10,7 @@ async function expectHealthyVerdict(page: Page) {
 
 test("normal idea reaches a verdict, survives a reload and can be shared", async ({ page, browser }) => {
   await submitIdea(page, IDEA);
-  await expect(page.getByRole("region", { name: "Round 1" })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("region", { name: /Act one/ })).toBeVisible({ timeout: 120_000 });
   await page.reload();
   await expectHealthyVerdict(page);
   const guest = await (await browser.newContext()).newPage();
@@ -21,7 +21,7 @@ test("normal idea reaches a verdict, survives a reload and can be shared", async
 test("a text-heavy link is researched by at least one expert", async ({ page }) => {
   await submitIdea(page, IDEA, ["https://en.wikipedia.org/wiki/Dog_walking"]);
   await expectHealthyVerdict(page);
-  await expect(page.getByText(/researched/).first()).toBeVisible();
+  await expect(page.getByText(/Researched on the web/).first()).toBeVisible();
 });
 
 test("a link without readable text does not break the debate", async ({ page }) => {

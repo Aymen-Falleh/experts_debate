@@ -9,6 +9,15 @@ function readable(detail: unknown): string | null {
   return typeof msg === "string" ? msg.replace(/^Value error, /, "") : null;
 }
 
+/** Browsers only say "Failed to fetch" when the server is unreachable. */
+async function request(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error("The debate server can't be reached. Check that it is running, then try again.");
+  }
+}
+
 async function j<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -19,7 +28,7 @@ async function j<T>(res: Response): Promise<T> {
 
 export async function createDebate(idea_text: string, links: string[]): Promise<{ id: string }> {
   return j(
-    await fetch(`${API_URL}/api/debates`, {
+    await request(`${API_URL}/api/debates`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ idea_text, links }),
@@ -28,11 +37,11 @@ export async function createDebate(idea_text: string, links: string[]): Promise<
 }
 
 export const getDebate = async (id: string) =>
-  j<ApiDebate>(await fetch(`${API_URL}/api/debates/${id}`, { cache: "no-store" }));
+  j<ApiDebate>(await request(`${API_URL}/api/debates/${id}`, { cache: "no-store" }));
 
 export const listDebates = async (ids: string[]) =>
   ids.length
-    ? j<ApiDebate[]>(await fetch(`${API_URL}/api/debates?ids=${ids.join(",")}`, { cache: "no-store" }))
+    ? j<ApiDebate[]>(await request(`${API_URL}/api/debates?ids=${ids.join(",")}`, { cache: "no-store" }))
     : [];
 
 export const streamUrl = (id: string) => `${API_URL}/api/debates/${id}/stream`;

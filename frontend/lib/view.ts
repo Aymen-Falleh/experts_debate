@@ -1,21 +1,44 @@
-import type { ApiDebate, DebateView, StreamEvent } from "./types";
+import type { AgentMsg, ApiDebate, ApiGrounding, ApiPosition, DebateView, Source, Stance, StreamEvent } from "./types";
+
+export const TOTAL_ROUNDS = 2;
+
+export const STANCE_WORD: Record<Stance, string> = { support: "for", mixed: "mixed", oppose: "against" };
+
+/** Pages an expert looked at. Debates saved before sources existed only have raw tool text. */
+function toSources(used: ApiGrounding[] | null | undefined): Source[] {
+  const found = new Map<string, Source>();
+  for (const g of used ?? []) {
+    const old = g.summary?.match(/https?:\/\/[^\s"'\\<>)\]]+/g) ?? [];
+    for (const s of g.sources ?? old.map((url) => ({ url, title: "" }))) {
+      if (/^https?:\/\//.test(s.url)) found.set(s.url, s);
+    }
+  }
+  return [...found.values()];
+}
+
+function toMsg(m: {
+  agent: string; availability?: AgentMsg["availability"]; content?: string | null;
+  position?: ApiPosition | null; grounding_used?: ApiGrounding[] | null;
+}): AgentMsg {
+  return {
+    agent: m.agent,
+    availability: m.availability ?? "ok",
+    content: m.content ?? "",
+    stance: m.position?.stance ?? null,
+    reasons: m.position?.reasons ?? [],
+    researched: (m.grounding_used?.length ?? 0) > 0,
+    sources: toSources(m.grounding_used),
+  };
+}
 
 export function fromApi(d: ApiDebate): DebateView {
   return {
     id: d.id,
     idea: d.idea_text,
+    links: d.idea_links ?? [],
     status: d.status,
     selected: d.selected_agents,
-    rounds: d.rounds.map((r) => ({
-      round: r.round,
-      messages: r.messages.map((m) => ({
-        agent: m.agent,
-        availability: m.availability,
-        content: m.content,
-        stance: m.position?.stance ?? null,
-        grounded: (m.grounding_used?.length ?? 0) > 0,
-      })),
-    })),
+    rounds: d.rounds.map((r) => ({ round: r.round, messages: r.messages.map(toMsg) })),
     verdict:
       d.verdict != null
         ? { verdict: d.verdict, confidence: d.verdict_confidence ?? 0, dissent_summary: d.dissent_summary ?? "" }
@@ -25,7 +48,7 @@ export function fromApi(d: ApiDebate): DebateView {
 }
 
 export function emptyView(id: string, idea = ""): DebateView {
-  return { id, idea, status: "queued", selected: [], rounds: [], verdict: null, error: null };
+  return { id, idea, links: [], status: "queued", selected: [], rounds: [], verdict: null, error: null };
 }
 
 /** Folds one SSE event into the view, so the transcript grows live before anything is persisted. */
@@ -44,12 +67,32 @@ export function applyEvent(v: DebateView, e: StreamEvent): DebateView {
     }
     // Replace, not append: a reconnected stream replays earlier events.
     round.messages = round.messages.filter((m) => m.agent !== e.agent);
-    round.messages.push({
-      agent: e.agent,
-      availability: e.availability ?? "ok",
-      content: e.summary ?? "",
-    });
+    round.messages.push(toMsg({ ...e, agent: e.agent, content: e.summary }));
     return { ...v, rounds };
   }
   return v;
+}
+
+/** Where a debate is right now: "casting", a round number, "verdict", or "over". */
+export function stageOf(v: DebateView): "casting" | number | "verdict" | "over" {
+  if (v.verdict || v.status === "completed" || v.status === "failed") return "over";
+  if (v.selected.length === 0) return "casting";
+  for (let n = 1; n <= TOTAL_ROUNDS; n++) {
+    const spoken = v.rounds.find((r) => r.round === n)?.messages.length ?? 0;
+    if (spoken < v.selected.length) return n;
+  }
+  return "verdict";
+}
+
+export function messageOf(v: DebateView, agent: string, round: number): AgentMsg | undefined {
+  return v.rounds.find((r) => r.round === round)?.messages.find((m) => m.agent === agent);
+}
+
+/** The expert's most recent stance before this round, if they had one. */
+export function stanceBefore(v: DebateView, agent: string, round: number): Stance | null {
+  for (let n = round - 1; n >= 1; n--) {
+    const s = messageOf(v, agent, n)?.stance;
+    if (s) return s;
+  }
+  return null;
 }
