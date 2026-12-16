@@ -197,3 +197,10 @@ async def test_debate_without_any_answer_fails_instead_of_inventing_a_verdict(
 async def test_verdict_prompt_shows_each_stance(repo, make_gateway, urls) -> None:
     _, llm = await run(repo, make_gateway(), urls)
     assert "[round 1] engineer: [support]" in llm.synth_prompt
+
+
+async def test_verdict_points_are_saved_and_must_credit_someone_who_spoke(
+    repo, make_gateway, urls
+) -> None:
+    d, _ = await run(repo, make_gateway(), urls)  # the panel is product and engineer
+    assert d.verdict_points == [{"side": "pro", "text": "Clear demand", "expert": "product"}]

@@ -17,7 +17,7 @@ from langgraph.types import Send
 
 from app.a2a_client import AgentGateway, CardInfo, QuotaExhaustedError
 from app.repo import DebateRepo
-from experts_shared.llm import QUOTA_ERRORS
+from experts_shared.llm import QUOTA_ERRORS, ModelRecorder
 from experts_shared.prompt_store import get_prompt_text
 from experts_shared.schemas import Selection, Verdict
 from experts_shared.structured import structured
@@ -82,7 +82,9 @@ SYNTH_SYSTEM = (
     "final recommendation (max 120 words), a confidence in [0,1], and a short summary of "
     "the main dissent. Weigh the arguments, not the number of votes. For the dissent, state the "
     "strongest argument against your recommendation fairly and name the expert who made it; if "
-    "nobody disagreed, say so instead of inventing a disagreement. {missing}"
+    "nobody disagreed, say so instead of inventing a disagreement. In `points`, list the 2-3 "
+    "strongest reasons for the idea (pro) and the 2-3 strongest against it (con), max 18 words "
+    "each, credited to the expert who made the point. Use only points made in the debate. {missing}"
 )
 MODERATOR_PROMPT_DEFAULTS = {
     "moderator-select-system": SELECT_SYSTEM,
@@ -222,6 +224,8 @@ def build_graph(deps: Deps, checkpointer: Any = None):
         )
         chain = await asyncio.to_thread(synth_prompt) | structured(deps.llm, Verdict)
         cfg = build_run_config(debate_id=state["debate_id"], run_name="synthesize")
+        recorder = ModelRecorder()
+        cfg["callbacks"] = [*(cfg.get("callbacks") or []), recorder]  # type: ignore[misc]
         try:
             v = cast(
                 Verdict,
@@ -239,6 +243,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
                 "Read the transcript above for each expert's position.",
                 confidence=0.0,
                 dissent_summary="Verdict generation failed; see the individual positions.",
+                points=[],
             )
         confidence = v.confidence * (len(ok_agents) / len(state["selected"]))  # hard cap
         return {
@@ -246,6 +251,9 @@ def build_graph(deps: Deps, checkpointer: Any = None):
                 "verdict": v.verdict,
                 "confidence": round(confidence, 3),
                 "dissent_summary": v.dissent_summary,
+                # The model may credit someone who never spoke; drop such points.
+                "points": [p.model_dump() for p in v.points if p.expert in ok_agents],
+                "model": recorder.model,
             }
         }
 

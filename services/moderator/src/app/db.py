@@ -30,6 +30,8 @@ class Debate(Base):
     verdict: Mapped[str | None] = mapped_column(Text, nullable=True)
     verdict_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     dissent_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verdict_points: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    verdict_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     rounds: Mapped[list["DebateRound"]] = relationship(
         back_populates="debate", order_by="DebateRound.round_number", cascade="all, delete-orphan"

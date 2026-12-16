@@ -21,10 +21,18 @@ export interface RoundView {
   round: number;
   messages: AgentMsg[];
 }
+export interface VerdictPoint {
+  side: "pro" | "con";
+  text: string;
+  expert: string;
+}
 export interface Verdict {
   verdict: string;
   confidence: number;
   dissent_summary: string;
+  /** Missing on debates from before pros and cons existed. */
+  points?: VerdictPoint[] | null;
+  model?: string | null;
 }
 export interface DebateView {
   id: string;
@@ -59,6 +67,8 @@ export interface ApiDebate {
   verdict: string | null;
   verdict_confidence: number | null;
   dissent_summary: string | null;
+  verdict_points?: VerdictPoint[] | null;
+  verdict_model?: string | null;
   error: string | null;
   rounds: {
     round: number;

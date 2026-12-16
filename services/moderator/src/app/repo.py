@@ -49,6 +49,8 @@ class DebateRepo:
             d.verdict = verdict["verdict"]
             d.verdict_confidence = verdict["confidence"]
             d.dissent_summary = verdict["dissent_summary"]
+            d.verdict_points = verdict.get("points")
+            d.verdict_model = verdict.get("model")
             d.status = "completed"
             await self._write_rounds(s, debate_id, results)
 

@@ -15,6 +15,10 @@ export function toMarkdown(v: DebateView): string {
   }
   if (v.verdict) {
     out.push(`## Verdict (${Math.round(v.verdict.confidence * 100)}% confidence)`, v.verdict.verdict);
+    for (const [side, title] of [["pro", "Pros"], ["con", "Cons"]] as const) {
+      const points = v.verdict.points?.filter((p) => p.side === side) ?? [];
+      if (points.length) out.push(`### ${title}`, points.map((p) => `- ${p.text} (${roleLabel(p.expert)})`).join("\n"));
+    }
     if (v.verdict.dissent_summary) out.push(`**Dissent:** ${v.verdict.dissent_summary}`);
   }
   return out.join("\n\n") + "\n";

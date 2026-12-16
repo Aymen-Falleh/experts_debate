@@ -42,7 +42,8 @@ export function fromApi(d: ApiDebate): DebateView {
     rounds: d.rounds.map((r) => ({ round: r.round, messages: r.messages.map(toMsg) })),
     verdict:
       d.verdict != null
-        ? { verdict: d.verdict, confidence: d.verdict_confidence ?? 0, dissent_summary: d.dissent_summary ?? "" }
+        ? { verdict: d.verdict, confidence: d.verdict_confidence ?? 0, dissent_summary: d.dissent_summary ?? "",
+            points: d.verdict_points ?? [], model: d.verdict_model ?? null }
         : null,
     error: d.error,
   };

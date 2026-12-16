@@ -20,24 +20,31 @@ from pydantic import BaseModel
 RETRYABLE = (groq.BadRequestError, OutputParserException)
 
 
-def _kind(prop: dict[str, Any]) -> str:
+def _kind(prop: dict[str, Any], defs: dict[str, Any]) -> str:
+    if "$ref" in prop:
+        return _kind(defs[prop["$ref"].rsplit("/", 1)[-1]], defs)
+    if "properties" in prop:
+        return f"object with keys {_keys(prop, defs)}"
     if "enum" in prop:
         return "one of " + ", ".join(f'"{v}"' for v in prop["enum"])
     if prop.get("type") == "array":
-        lo, hi = prop.get("minItems"), prop.get("maxItems")
-        size = f"{lo}-{hi} items, " if lo is not None and hi is not None else ""
-        return f"list ({size}each {_kind(prop.get('items', {}))})"
+        lo, hi = prop.get("minItems", 0), prop.get("maxItems")
+        size = f"{lo}-{hi} items, " if hi is not None else ""
+        return f"list ({size}each {_kind(prop.get('items', {}), defs)})"
     if "minimum" in prop and "maximum" in prop:
         return f"{prop.get('type', 'number')} from {prop['minimum']} to {prop['maximum']}"
     return prop.get("type", "value")
 
 
+def _keys(schema: dict[str, Any], defs: dict[str, Any]) -> str:
+    return "; ".join(f'"{name}": {_kind(p, defs)}' for name, p in schema["properties"].items())
+
+
 def format_hint(schema: type[BaseModel]) -> str:
-    """Plain-language description of the JSON object the model must return (flat schemas)."""
-    props = schema.model_json_schema()["properties"]
-    keys = "; ".join(f'"{name}": {_kind(p)}' for name, p in props.items())
+    """Plain-language description of the JSON object the model must return."""
+    s = schema.model_json_schema()
     return (
-        f"Reply with one JSON object with exactly these keys: {keys}. "
+        f"Reply with one JSON object with exactly these keys: {_keys(s, s.get('$defs', {}))}. "
         "Fill in real values; never return a schema."
     )
 

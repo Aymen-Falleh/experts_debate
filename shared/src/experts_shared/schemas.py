@@ -21,10 +21,18 @@ class Selection(BaseModel):
     agents: list[AgentName] = Field(min_length=2, max_length=5)
 
 
+class VerdictPoint(BaseModel):
+    side: Literal["pro", "con"]
+    text: str
+    expert: AgentName
+
+
 class Verdict(BaseModel):
     verdict: str
     confidence: float = Field(ge=0, le=1)
     dissent_summary: str
+    # One list rather than separate pros and cons, so that no field follows a list (see above).
+    points: list[VerdictPoint] = Field(max_length=6)
 
 
 class DebateInput(BaseModel):

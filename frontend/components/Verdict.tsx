@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toMarkdown } from "@/lib/markdown";
 import { roleLabel } from "@/lib/roles";
-import type { DebateView } from "@/lib/types";
+import type { DebateView, VerdictPoint } from "@/lib/types";
 
 function CopyButton({ label, text }: { label: string; text: () => string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -23,6 +23,19 @@ function CopyButton({ label, text }: { label: string; text: () => string }) {
   );
 }
 
+function Points({ title, side, points }: { title: string; side: "pro" | "con"; points: VerdictPoint[] }) {
+  const mine = points.filter((p) => p.side === side);
+  if (mine.length === 0) return null;
+  return (
+    <div>
+      <h3>{title}</h3>
+      <ul>
+        {mine.map((p) => <li key={p.text}>{p.text} <span>{roleLabel(p.expert)}</span></li>)}
+      </ul>
+    </div>
+  );
+}
+
 export function Verdict({ view }: { view: DebateView }) {
   const v = view.verdict!;
   const pct = Math.round(v.confidence * 100);
@@ -33,6 +46,12 @@ export function Verdict({ view }: { view: DebateView }) {
     <section id="verdict" className="verdict" aria-labelledby="verdict-title">
       <h2 id="verdict-title">Final verdict</h2>
       <p className="verdict-text">{v.verdict}</p>
+      {!!v.points?.length && (
+        <div className="points">
+          <Points title="Pros" side="pro" points={v.points} />
+          <Points title="Cons" side="con" points={v.points} />
+        </div>
+      )}
       <div className="confidence">
         <span>{pct}% confidence</span>
         <div role="meter" aria-label="Confidence" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>

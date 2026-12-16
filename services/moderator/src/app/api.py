@@ -67,6 +67,8 @@ def serialize(d: Debate) -> dict[str, Any]:
         "verdict": d.verdict,
         "verdict_confidence": d.verdict_confidence,
         "dissent_summary": d.dissent_summary,
+        "verdict_points": d.verdict_points,
+        "verdict_model": d.verdict_model,
         "error": d.error,
         "rounds": [
             {

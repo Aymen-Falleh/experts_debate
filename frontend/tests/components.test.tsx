@@ -20,7 +20,8 @@ const debated: DebateView = {
       { agent: "product", availability: "unavailable", content: "" },
     ] },
   ],
-  verdict: { verdict: "Build an MVP first", confidence: 0.72, dissent_summary: "GPS risk" },
+  verdict: { verdict: "Build an MVP first", confidence: 0.72, dissent_summary: "GPS risk",
+    points: [{ side: "pro", text: "People pay for trust", expert: "engineer" }, { side: "con", text: "Battery drain", expert: "engineer" }] },
 };
 
 describe("DebateThread", () => {
@@ -32,6 +33,8 @@ describe("DebateThread", () => {
     const verdict = screen.getByRole("region", { name: "Final verdict" });
     expect(verdict).toHaveTextContent("72% confidence");
     expect(verdict).toHaveTextContent("GPS risk");
+    expect(within(verdict).getByRole("heading", { name: "Pros" }).nextSibling).toHaveTextContent("People pay for trust Engineer");
+    expect(within(verdict).getByRole("heading", { name: "Cons" }).nextSibling).toHaveTextContent("Battery drain Engineer");
     expect(verdict).toHaveTextContent("Lowered because Product never answered.");
   });
 

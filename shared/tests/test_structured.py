@@ -28,7 +28,7 @@ class FlakyLLM:
                     response=httpx.Response(400, request=req),
                     body=None,
                 )
-            return Verdict(verdict="ok", confidence=0.5, dissent_summary="none")
+            return Verdict(verdict="ok", confidence=0.5, dissent_summary="none", points=[])
 
         return RunnableLambda(run)
 
@@ -67,6 +67,12 @@ def test_format_hint_describes_enums_lists_and_ranges() -> None:
 
 def test_list_fields_come_last() -> None:
     """The model drops whichever key follows a list, so lists must close the object."""
-    for schema in (Position, Selection):
+    for schema in (Position, Selection, Verdict):
         kinds = [p.get("type") for p in schema.model_json_schema()["properties"].values()]
         assert "array" not in kinds[:-1]
+
+
+def test_format_hint_describes_lists_of_objects() -> None:
+    hint = format_hint(Verdict)
+    assert '"points": list (0-6 items, each object with keys "side": one of "pro", "con"' in hint
+    assert "$ref" not in hint

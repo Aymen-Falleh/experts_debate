@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.a2a_client import A2AGateway
 from app.db import Base
 from app.repo import DebateRepo
-from experts_shared.schemas import Position, Selection, Verdict
+from experts_shared.schemas import Position, Selection, Verdict, VerdictPoint
 
 SECRET = "test-secret"
 NAMES = ["marketing", "sales", "product", "teamlead", "engineer"]
@@ -34,7 +34,15 @@ class StubLLM:
 
         def synth(pv):
             self.synth_prompt = pv.to_string()
-            return Verdict(verdict="Build it", confidence=0.8, dissent_summary="none")
+            return Verdict(
+                verdict="Build it",
+                confidence=0.8,
+                dissent_summary="none",
+                points=[
+                    VerdictPoint(side="pro", text="Clear demand", expert="product"),
+                    VerdictPoint(side="con", text="Nobody said this", expert="sales"),
+                ],
+            )
 
         return RunnableLambda(synth)
 

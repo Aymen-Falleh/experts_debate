@@ -192,6 +192,10 @@
   .confidence > div { @apply h-2 overflow-hidden rounded-full; background: color-mix(in srgb, var(--closing-ink) 18%, transparent); }
   .confidence > div > div { @apply h-full; background: var(--closing-ink); }
   .confidence p { @apply font-normal; color: var(--closing-soft); }
+  .points { @apply grid gap-6 md:grid-cols-2; }
+  .points h3 { @apply mb-2 text-lg font-bold; }
+  .points ul { @apply flex flex-col gap-2; font-family: var(--font-serif); }
+  .points span { @apply block text-[0.95rem]; font-family: var(--font-sans); color: var(--closing-soft); }
   .dissent { max-width: 68ch; }
   .dissent h3 { @apply mb-1 text-lg font-bold; }
   .dissent p { font-family: var(--font-serif); line-height: 1.65; }
