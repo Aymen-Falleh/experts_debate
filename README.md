@@ -32,6 +32,12 @@ Local dev without Docker (Python 3.12 via [uv](https://docs.astral.sh/uv/), Node
 uv sync && make test          # 70+ tests, 91% coverage, mypy-clean
 cd frontend && npm ci && npm test && npm run dev
 ```
+Browser tests (Playwright, uses your installed Google Chrome, needs the UI running on port 3200):
+```bash
+cd frontend
+npm run e2e        # mocked API: free, run any time
+npm run e2e:live   # real debates against the Docker stack: uses Groq quota
+```
 Compose builds use the host network (`build.network: host`) because Docker bridge DNS is flaky on some hosts; uv also retries downloads (`UV_HTTP_RETRIES`).
 
 ## How it works

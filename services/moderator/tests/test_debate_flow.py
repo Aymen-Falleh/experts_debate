@@ -88,7 +88,7 @@ async def test_agent_timeout_marks_unavailable(repo, make_gateway, urls) -> None
 async def test_no_agents_reachable_marks_debate_failed(repo, make_gateway, urls) -> None:
     d, _ = await run(repo, make_gateway(down=set(urls)), urls)
     assert d.status == "failed"
-    assert "no agents reachable" in d.error
+    assert d.error.startswith("None of the experts could be reached")
 
 
 async def test_max_rounds_is_configurable(repo, make_gateway, urls) -> None:
@@ -169,3 +169,12 @@ async def test_slow_langfuse_does_not_delay_completion(
     finally:
         release.set()
         await task
+
+
+async def test_unexpected_failure_hides_internals(repo, make_gateway, urls, monkeypatch) -> None:
+    async def broken(*a, **k):
+        raise RuntimeError("secret internals")
+
+    monkeypatch.setattr(repo, "save_result", broken)
+    d, _ = await run(repo, make_gateway(), urls)
+    assert d.status == "failed" and "secret" not in d.error and "try again" in d.error

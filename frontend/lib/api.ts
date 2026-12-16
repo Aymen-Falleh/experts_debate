@@ -2,10 +2,17 @@ import type { ApiDebate } from "./types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8100";
 
+/** FastAPI sends a string for our own errors and a list of {msg} for validation errors. */
+function readable(detail: unknown): string | null {
+  if (typeof detail === "string") return detail;
+  const msg = Array.isArray(detail) ? detail[0]?.msg : null;
+  return typeof msg === "string" ? msg.replace(/^Value error, /, "") : null;
+}
+
 async function j<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`);
+    throw new Error(readable(body.detail) ?? `Request failed (${res.status})`);
   }
   return res.json();
 }

@@ -9,11 +9,13 @@ from typing import Any
 
 from app.db import Debate
 from app.events import EventBus
-from app.graph import Deps, build_graph
+from app.graph import DebateError, Deps, build_graph
 from app.scoring import compute_scores, publish_scores
 from experts_shared.tracing import build_run_config
 
 log = logging.getLogger(__name__)
+
+GENERIC_ERROR = "Something went wrong while running this debate. Please try again."
 
 RECOVERY_MAX_AGE = timedelta(hours=1)  # older debates are failed, so a bad one cannot retry forever
 
@@ -85,7 +87,8 @@ class DebateRunner:
                         verdict = (update or {}).get("verdict")
         except Exception as exc:
             log.exception("debate failed", extra={"debate_id": did})
-            status, error = "failed", repr(exc)[:500]
+            # details stay in the log; `error` is shown to the user
+            status, error = "failed", str(exc) if isinstance(exc, DebateError) else GENERIC_ERROR
             await repo.set_status(debate_id, "failed", error=error)
         self.bus.publish(did, {"type": "done", "status": status, "error": error})
         if status == "completed":

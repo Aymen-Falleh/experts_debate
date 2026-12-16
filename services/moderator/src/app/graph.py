@@ -25,6 +25,10 @@ from experts_shared.tracing import build_run_config
 log = logging.getLogger(__name__)
 
 
+class DebateError(Exception):
+    """A failure whose message is written for the user and safe to show in the UI."""
+
+
 class DebateState(TypedDict, total=False):
     debate_id: str
     idea: str
@@ -92,7 +96,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             else:
                 candidates[name] = card
         if not candidates:
-            raise RuntimeError("no agents reachable")
+            raise DebateError("None of the experts could be reached. Please try again in a moment.")
 
         experts = "\n".join(f"- {n}: {c.describe()}" for n, c in candidates.items())
         chain = await asyncio.to_thread(select_prompt) | structured(deps.llm, Selection)
