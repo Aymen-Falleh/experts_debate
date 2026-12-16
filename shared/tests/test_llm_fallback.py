@@ -79,3 +79,42 @@ def test_failover_order_is_keys_then_smaller_model_then_waiting(monkeypatch) -> 
         ("big", "k1", 4),  # everything is limited: wait for the per-minute window
         ("big", "k2", 4),
     ]
+
+
+def test_gemini_is_the_last_resort_after_waiting_for_groq(monkeypatch) -> None:
+    built = []
+
+    def record(model, key, *rest):
+        built.append((model, key))
+        return GenericFakeChatModel(messages=iter([]))
+
+    monkeypatch.setattr(llm, "_build", record)
+    monkeypatch.setattr(llm, "_build_gemini", record)
+    for k, v in {
+        "GROQ_API_KEY": "k1",
+        "GROQ_API_KEY_FALLBACK": "",
+        "LLM_AGENT_MODEL": "big",
+        "LLM_FALLBACK_MODEL": "small",
+        "GEMINI_API_KEY": "g",
+        "LLM_GEMINI_MODEL": "gem",
+    }.items():
+        monkeypatch.setenv(k, v)
+    settings.get_settings.cache_clear()
+    llm.get_chat_model(agent=True)
+    assert built == [("big", "k1"), ("small", "k1"), ("big", "k1"), ("gem", "g")]
+
+    built.clear()
+    monkeypatch.setenv("LLM_GEMINI_MODEL", "")  # switched off
+    settings.get_settings.cache_clear()
+    llm.get_chat_model(agent=True)
+    assert ("gem", "g") not in built
+
+
+def test_recorder_names_the_model_that_answered(monkeypatch) -> None:
+    ok = GenericFakeChatModel(
+        messages=iter([AIMessage(content="x", response_metadata={"model_name": "gemini-x"})])
+    )
+    _install(monkeypatch, Limited(messages=iter([])), ok)
+    recorder = llm.ModelRecorder()
+    llm.get_chat_model().invoke("hi", {"callbacks": [recorder]})
+    assert recorder.model == "gemini-x"

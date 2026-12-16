@@ -145,3 +145,17 @@ async def test_research_over_budget_still_answers(monkeypatch) -> None:
     out = await _ask(app, {"debate_id": "d", "idea": "dog walkers marketplace"})
     assert out["grounding_used"] == []
     assert "ctx=False" in out["summary"]  # answered without research notes
+
+
+async def test_out_of_quota_is_reported_to_the_moderator_not_raised() -> None:
+    import groq
+
+    def no_quota(_rebuttal: bool):
+        def _run(_):
+            req = httpx.Request("POST", "https://api.groq.com")
+            raise groq.RateLimitError("429", response=httpx.Response(429, request=req), body=None)
+
+        return RunnableLambda(_run)
+
+    app = create_app(load_role("sales"), BASE, chain_factory=no_quota, secret=SECRET)
+    assert await _ask(app, {"debate_id": "d", "idea": "x"}) == {"agent": "sales", "error": "quota"}

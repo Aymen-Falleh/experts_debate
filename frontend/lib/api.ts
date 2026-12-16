@@ -36,6 +36,9 @@ export async function createDebate(idea_text: string, links: string[]): Promise<
   );
 }
 
+export const resumeDebate = async (id: string) =>
+  j<{ id: string }>(await request(`${API_URL}/api/debates/${id}/resume`, { method: "POST" }));
+
 export const getDebate = async (id: string) =>
   j<ApiDebate>(await request(`${API_URL}/api/debates/${id}`, { cache: "no-store" }));
 

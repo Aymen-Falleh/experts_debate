@@ -61,6 +61,21 @@ describe("DebateThread", () => {
     expect(screen.getByText("Act one").closest("li")).toHaveAttribute("aria-current", "step");
   });
 
+  it("offers to finish a paused debate and keeps what was said", () => {
+    const finish = vi.fn();
+    render(<DebateThread view={{ ...debated, verdict: null, status: "paused", error: "The free model quota is used up for now." }} onRetry={finish} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("quota is used up");
+    expect(screen.getByText("Feasible with effort")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Finish this debate" }));
+    expect(finish).toHaveBeenCalled();
+  });
+
+  it("says when Gemini answered", () => {
+    const view = { ...base, rounds: [{ round: 1, messages: [{ agent: "engineer", availability: "ok" as const, content: "x", model: "gemini-3.5-flash-lite" }] }] };
+    render(<DebateThread view={view} />);
+    expect(screen.getByText(/Answered by Gemini/)).toBeInTheDocument();
+  });
+
   it("offers a retry when a debate failed", () => {
     const retry = vi.fn();
     render(<DebateThread view={{ ...base, status: "failed", error: "boom" }} onRetry={retry} />);

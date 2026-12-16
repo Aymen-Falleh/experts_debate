@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
@@ -50,20 +50,50 @@ class DebateRepo:
             d.verdict_confidence = verdict["confidence"]
             d.dissent_summary = verdict["dissent_summary"]
             d.status = "completed"
-            for n in sorted({r["round"] for r in results}):
-                rnd = DebateRound(debate_id=debate_id, round_number=n)
-                s.add(rnd)
-                for r in (x for x in results if x["round"] == n):
-                    pos = r.get("position")
-                    rnd.messages.append(
-                        AgentMessage(
-                            agent_name=r["agent"],
-                            content=pos["summary"] if pos else "",
-                            position=pos,
-                            availability=r["availability"],
-                            grounding_used=r.get("grounding_used"),
-                        )
+            await self._write_rounds(s, debate_id, results)
+
+    async def save_progress(
+        self, debate_id: uuid.UUID, *, selected: list[str], results: list[dict[str, Any]]
+    ) -> None:
+        """What an unfinished debate has so far, so its page is not empty."""
+        async with self.sessions() as s, s.begin():
+            d = await _require(s, debate_id)
+            d.selected_agents = selected
+            await self._write_rounds(s, debate_id, results)
+
+    @staticmethod
+    async def _write_rounds(
+        s: AsyncSession, debate_id: uuid.UUID, results: list[dict[str, Any]]
+    ) -> None:
+        # Replace earlier partial rounds: a resumed debate saves its full transcript again.
+        old = select(DebateRound.id).where(DebateRound.debate_id == debate_id)
+        await s.execute(delete(AgentMessage).where(AgentMessage.round_id.in_(old)))
+        await s.execute(delete(DebateRound).where(DebateRound.debate_id == debate_id))
+        for n in sorted({r["round"] for r in results}):
+            rnd = DebateRound(debate_id=debate_id, round_number=n)
+            s.add(rnd)
+            for r in (x for x in results if x["round"] == n):
+                pos = r.get("position")
+                rnd.messages.append(
+                    AgentMessage(
+                        agent_name=r["agent"],
+                        content=pos["summary"] if pos else "",
+                        position=pos,
+                        availability=r["availability"],
+                        grounding_used=r.get("grounding_used"),
                     )
+                )
+
+    async def claim_paused(self, debate_id: uuid.UUID) -> bool:
+        """Atomically take a paused debate, so a double click cannot run it twice."""
+        async with self.sessions() as s, s.begin():
+            q = (
+                update(Debate)
+                .where(Debate.id == debate_id, Debate.status == "paused")
+                .values(status="running", error=None)
+                .returning(Debate.id)
+            )
+            return (await s.execute(q)).scalar_one_or_none() is not None
 
     async def get(self, debate_id: uuid.UUID) -> Debate | None:
         async with self.sessions() as s:

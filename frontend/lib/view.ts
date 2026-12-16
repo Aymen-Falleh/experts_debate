@@ -1,4 +1,4 @@
-import type { AgentMsg, ApiDebate, ApiGrounding, ApiPosition, DebateView, Source, Stance, StreamEvent } from "./types";
+import type { AgentMsg, ApiDebate, ApiGrounding, ApiPosition, DebateView, Source, Stance, Status, StreamEvent } from "./types";
 
 export const TOTAL_ROUNDS = 2;
 
@@ -28,6 +28,7 @@ function toMsg(m: {
     reasons: m.position?.reasons ?? [],
     researched: (m.grounding_used?.length ?? 0) > 0,
     sources: toSources(m.grounding_used),
+    model: m.position?.model ?? null,
   };
 }
 
@@ -73,9 +74,12 @@ export function applyEvent(v: DebateView, e: StreamEvent): DebateView {
   return v;
 }
 
+/** Nothing more will happen unless the user acts. */
+export const isSettled = (s: Status) => s === "completed" || s === "failed" || s === "paused";
+
 /** Where a debate is right now: "casting", a round number, "verdict", or "over". */
 export function stageOf(v: DebateView): "casting" | number | "verdict" | "over" {
-  if (v.verdict || v.status === "completed" || v.status === "failed") return "over";
+  if (v.verdict || isSettled(v.status)) return "over";
   if (v.selected.length === 0) return "casting";
   for (let n = 1; n <= TOTAL_ROUNDS; n++) {
     const spoken = v.rounds.find((r) => r.round === n)?.messages.length ?? 0;

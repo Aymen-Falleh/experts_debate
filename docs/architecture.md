@@ -89,7 +89,9 @@ flowchart LR
 Grounding is best-effort: if MCP or search is down, the agent proceeds without notes. `read_url` re-validates every redirect hop and rejects non-public IPs; residual risk is a DNS-rebinding race between validation and connect (documented trade-off for the MVP).
 
 ## Rate-limit failover
-On a Groq `RateLimitError` only (LangChain `with_fallbacks`; other errors surface): second key (`GROQ_API_KEY_FALLBACK`, optional) → fallback model (`LLM_FALLBACK_MODEL`, separate quota) on each key → back to the main model, waiting out the per-minute window. Check Groq's terms before relying on a second organisation's key for sustained load.
+On a Groq `RateLimitError` only (LangChain `with_fallbacks`; other errors surface): second key (`GROQ_API_KEY_FALLBACK`, optional) → fallback model (`LLM_FALLBACK_MODEL`, separate quota) on each key → back to the main model, waiting out the per-minute window → Gemini (`GEMINI_API_KEY`, optional; on its free tier Google uses prompts to improve its products).
+
+When all of them are out, the debate is **paused**, not failed: an agent reports `quota`, the graph stops before `end_round` (or before selection or synthesis) and the checkpoint keeps every answer. `POST /api/debates/{id}/resume` continues from there and asks only the experts who have not answered. Check Groq's terms before relying on a second organisation's key for sustained load.
 
 ## Moderator API
 | Method | Path | Notes |
@@ -97,6 +99,7 @@ On a Groq `RateLimitError` only (LangChain `with_fallbacks`; other errors surfac
 | POST | `/api/debates` | 202 `{id,status}`; validated (text <=4000, <=3 http(s) links, <=2 images ~500KB); 5/hour per IP; global daily cap |
 | GET | `/api/debates/{id}` | full state, public (shareable link) |
 | GET | `/api/debates?ids=a,b` | states for ids the browser remembers (no accounts in MVP, so no global list) |
+| POST | `/api/debates/{id}/resume` | 202; finishes a `paused` debate, 409 otherwise |
 | GET | `/api/debates/{id}/stream` | SSE: `status`, `node` events, then `done`. Late joiners get a replay; finished debates return a single `done` |
 
 Debates run as background asyncio tasks; the DB is the source of truth, so a refresh or a restart never loses the result. The page reconnects by itself when the stream drops.

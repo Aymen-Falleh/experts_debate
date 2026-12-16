@@ -26,7 +26,7 @@ class Debate(Base):
     selected_agents: Mapped[list] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(
         String(16), default="queued"
-    )  # queued|running|completed|failed
+    )  # queued|running|paused|completed|failed
     verdict: Mapped[str | None] = mapped_column(Text, nullable=True)
     verdict_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     dissent_summary: Mapped[str | None] = mapped_column(Text, nullable=True)

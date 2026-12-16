@@ -8,6 +8,8 @@ from starlette.routing import Route
 from experts_shared.auth import InternalSecretMiddleware
 from mcp_websearch.search import SearchService
 
+NO_RESULTS = {"title": "No results found", "url": "", "snippet": ""}
+
 
 def build_mcp(service: SearchService | None = None) -> FastMCP:
     service = service or SearchService()
@@ -19,8 +21,9 @@ def build_mcp(service: SearchService | None = None) -> FastMCP:
 
     @mcp.tool()
     async def search(query: str) -> list[dict[str, str]]:
-        """Search the web. Returns up to 5 results as {title, url, snippet}. May return []."""
-        return await service.search(query)
+        """Search the web. Returns up to 5 results as {title, url, snippet}."""
+        # An empty list becomes an empty tool message, which Groq rejects (HTTP 400).
+        return await service.search(query) or [NO_RESULTS]
 
     return mcp
 

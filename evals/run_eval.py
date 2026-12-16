@@ -56,7 +56,7 @@ async def run_one(http: httpx.AsyncClient, item: dict, judge, max_wait: float) -
         async with asyncio.timeout(max_wait):
             while True:
                 d = (await http.get(f"/api/debates/{did}")).json()
-                if d["status"] in ("completed", "failed"):
+                if d["status"] in ("completed", "failed", "paused"):
                     break
                 await asyncio.sleep(3)
     except TimeoutError:

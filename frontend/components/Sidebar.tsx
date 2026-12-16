@@ -10,7 +10,7 @@ import { UiIcon } from "./icons";
 import { ThemeToggle } from "./ThemeToggle";
 
 const unfinished = (d: ApiDebate) => d.status === "queued" || d.status === "running";
-const STATUS_WORD = { queued: "Waiting", running: "In progress", failed: "Failed", completed: "" } as const;
+const STATUS_WORD = { queued: "Waiting", running: "In progress", paused: "Paused", failed: "Failed", completed: "" } as const;
 
 type Load = "loading" | "ready" | "failed";
 const EMPTY: Record<Load, string> = {

@@ -15,8 +15,9 @@ from langchain_core.prompts import ChatPromptTemplate
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from app.a2a_client import AgentGateway, CardInfo
+from app.a2a_client import AgentGateway, CardInfo, QuotaExhaustedError
 from app.repo import DebateRepo
+from experts_shared.llm import QUOTA_ERRORS
 from experts_shared.prompt_store import get_prompt_text
 from experts_shared.schemas import Selection, Verdict
 from experts_shared.structured import structured
@@ -34,6 +35,16 @@ class DebateError(Exception):
     """A failure whose message is written for the user and safe to show in the UI."""
 
 
+class DebatePaused(DebateError):
+    """Out of model quota. Everything answered so far is checkpointed, so it can be finished."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The free model quota is used up for now. Everything said so far is saved: "
+            "finish this debate once the quota has refilled."
+        )
+
+
 class DebateState(TypedDict, total=False):
     debate_id: str
     idea: str
@@ -44,6 +55,12 @@ class DebateState(TypedDict, total=False):
     # reducer: parallel call_agent branches each append their own result
     results: Annotated[list[dict[str, Any]], operator.add]
     verdict: dict[str, Any]
+
+
+def still_to_answer(state: DebateState) -> list[str]:
+    """Selected experts without a result (answer or failure) in the current round."""
+    done = {r["agent"] for r in state["results"] if r["round"] == state["current_round"]}
+    return [a for a in state["selected"] if a not in done]
 
 
 @dataclass
@@ -114,6 +131,8 @@ def build_graph(deps: Deps, checkpointer: Any = None):
             )
             chosen: list[str] = [a for a in sel.agents if a in candidates]
             log.info("selection reasoning: %s", sel.reasoning)
+        except QUOTA_ERRORS as exc:
+            raise DebatePaused from exc
         except Exception:
             log.warning("selection failed; falling back to all candidates", exc_info=True)
             chosen = []
@@ -144,7 +163,7 @@ def build_graph(deps: Deps, checkpointer: Any = None):
                     "prior": prior,
                 },
             )
-            for a in state["selected"]
+            for a in still_to_answer(state)
         ]
 
     async def call_agent(task: dict[str, Any]) -> dict[str, Any]:
@@ -166,6 +185,8 @@ def build_graph(deps: Deps, checkpointer: Any = None):
                 "position": pos,
                 "grounding_used": used,
             }
+        except QuotaExhaustedError:
+            return {"results": []}  # no result: end_round pauses, and a resume asks again
         except Exception as exc:  # timeout or agent error: record absence, keep going
             log.warning("agent %s failed in round %s: %r", task["agent"], task["round"], exc)
             res = {
@@ -177,6 +198,8 @@ def build_graph(deps: Deps, checkpointer: Any = None):
         return {"results": [res]}
 
     async def end_round(state: DebateState) -> dict[str, Any]:
+        if still_to_answer(state):
+            raise DebatePaused
         return {"current_round": state["current_round"] + 1}
 
     async def synthesize(state: DebateState) -> dict[str, Any]:
@@ -206,6 +229,8 @@ def build_graph(deps: Deps, checkpointer: Any = None):
                     {"idea": state["idea"], "transcript": "\n".join(lines), "missing": note}, cfg
                 ),
             )
+        except QUOTA_ERRORS as exc:
+            raise DebatePaused from exc
         except Exception:
             # never lose a finished debate to one bad generation: degrade to an honest stub
             log.exception("synthesis failed after retries; returning a low-confidence verdict")

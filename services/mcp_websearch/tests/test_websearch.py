@@ -55,3 +55,11 @@ async def test_search_retries_another_engine_for_real_links(monkeypatch) -> None
 
     monkeypatch.setattr(ddgs, "DDGS", Fake)
     assert [r["url"] for r in await SearchService().search("q")] == ["https://real.test"]
+
+
+async def test_tool_never_returns_an_empty_result() -> None:
+    """Groq rejects empty tool messages, which made experts lose their research."""
+    from mcp_websearch.server import build_mcp
+
+    mcp = build_mcp(SearchService(backend=lambda q, n: []))
+    assert "No results found" in str(await mcp.call_tool("search", {"query": "q"}))

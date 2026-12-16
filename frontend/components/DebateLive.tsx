@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createDebate, getDebate, streamUrl } from "@/lib/api";
+import { createDebate, getDebate, resumeDebate, streamUrl } from "@/lib/api";
 import { rememberId } from "@/lib/history";
 import type { DebateView, StreamEvent } from "@/lib/types";
-import { applyEvent, emptyView, fromApi } from "@/lib/view";
+import { applyEvent, emptyView, fromApi, isSettled } from "@/lib/view";
 import { DebateThread } from "./DebateThread";
 
 const RETRY_MS = 2000;
@@ -31,7 +31,7 @@ export function DebateLive({ id }: { id: string }) {
       try {
         const d = await getDebate(id);
         if (cancelled) return;
-        const finished = d.status === "completed" || d.status === "failed";
+        const finished = isSettled(d.status);
         // Rounds are only persisted at the end, so never overwrite live ones with an unfinished state.
         if (!loaded || finished) setView(fromApi(d));
         if (!loaded) rememberId(id);
@@ -85,6 +85,12 @@ export function DebateLive({ id }: { id: string }) {
     setRetrying(true);
     setRetryError(null);
     try {
+      if (v.status === "paused") {
+        await resumeDebate(id);
+        setRetrying(false);
+        setAttempt((n) => n + 1); // follow the stream again
+        return;
+      }
       const { id: next } = await createDebate(v.idea, v.links);
       rememberId(next);
       router.push(`/debate/${next}`);

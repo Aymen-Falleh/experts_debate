@@ -1,5 +1,5 @@
 export type Availability = "ok" | "unavailable";
-export type Status = "queued" | "running" | "completed" | "failed";
+export type Status = "queued" | "running" | "paused" | "completed" | "failed";
 export type Stance = "support" | "mixed" | "oppose";
 
 export interface Source {
@@ -14,6 +14,8 @@ export interface AgentMsg {
   reasons?: string[];
   researched?: boolean;
   sources?: Source[];
+  /** Model that wrote this answer, when known. */
+  model?: string | null;
 }
 export interface RoundView {
   round: number;
@@ -38,6 +40,7 @@ export interface DebateView {
 export interface ApiPosition {
   stance?: Stance;
   reasons?: string[];
+  model?: string | null;
 }
 export interface ApiGrounding {
   tool?: string;

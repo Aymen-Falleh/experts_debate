@@ -20,6 +20,10 @@ class CardInfo:
         return "; ".join(self.skills)
 
 
+class QuotaExhaustedError(Exception):
+    """The agent is fine, but every model it can use is out of quota."""
+
+
 class AgentGateway(Protocol):
     async def fetch_card(self, url: str) -> CardInfo: ...
     async def ask(self, url: str, payload: dict[str, Any]) -> dict[str, Any]: ...
@@ -49,5 +53,8 @@ class A2AGateway:
             if resp.HasField("message"):
                 data = get_data_parts(resp.message.parts)
                 if data:
-                    return dict(data[0])
+                    answer = dict(data[0])
+                    if answer.get("error") == "quota":
+                        raise QuotaExhaustedError(url)
+                    return answer
         raise RuntimeError("agent returned no structured data")

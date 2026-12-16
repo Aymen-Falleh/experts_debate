@@ -169,12 +169,13 @@
   .speech-body ul { @apply mt-2 list-disc space-y-1 pl-5; }
   .speech-body li::marker { color: var(--soft); }
   .speech-note { @apply text-[0.95rem]; color: var(--soft); }
+  .answered-by { @apply text-[0.95rem]; color: var(--soft); }
   @container (min-width: 46rem) {
     .speech { grid-template-columns: 10.5rem minmax(0, 40rem); }
     .speech-name { align-content: start; }
     .speech-name .stance { flex-basis: 100%; }
     .speech > .aside { padding-top: 0.15rem; }
-    .speech-note { grid-column: 2; }
+    .speech-note, .answered-by { grid-column: 2; }
   }
   @container (min-width: 63.5rem) {
     .speech { grid-template-columns: 10.5rem minmax(0, 40rem) minmax(9rem, 1fr); }

@@ -3,6 +3,7 @@
 POST /api/debates          -> 202 {id, status}; the debate runs in the background
 GET  /api/debates/{id}     -> full state (public: shareable link)
 GET  /api/debates?ids=a,b  -> states for a client-held list of ids (no accounts in the MVP)
+POST /api/debates/{id}/resume -> 202; continues a debate that ran out of model quota
 GET  /api/debates/{id}/stream -> SSE progress; replays history, then live, ends with `done`
 """
 
@@ -10,6 +11,7 @@ import asyncio
 import json
 import logging
 import uuid
+from collections.abc import Coroutine
 from datetime import UTC, datetime
 from typing import Any
 
@@ -30,6 +32,7 @@ log = logging.getLogger(__name__)
 
 MAX_IMAGE_CHARS = 700_000  # ~500KB of binary once base64-encoded
 STREAM_GRACE_SECONDS = 300
+RESUME_LIMIT = "20/hour"  # cheaper than a new debate, but each try still costs a few requests
 
 
 class CreateDebate(BaseModel):
@@ -124,10 +127,23 @@ def create_api(
         ):
             raise HTTPException(429, "Daily debate limit reached, please try again tomorrow.")
         debate_id = await repo.create(body.idea_text, body.links, body.images)
-        task = asyncio.create_task(runner.run(debate_id, body.idea_text, body.links))
+        _start(runner.run(debate_id, body.idea_text, body.links))
+        return {"id": str(debate_id), "status": "queued"}
+
+    def _start(run: Coroutine[Any, Any, None]) -> None:
+        task = asyncio.create_task(run)
         background.add(task)
         task.add_done_callback(background.discard)
-        return {"id": str(debate_id), "status": "queued"}
+
+    @app.post("/api/debates/{debate_id}/resume", status_code=202)
+    @limiter.limit(RESUME_LIMIT)
+    async def resume(request: Request, debate_id: uuid.UUID) -> dict[str, str]:
+        d = await _get(debate_id)
+        if not await repo.claim_paused(debate_id):
+            raise HTTPException(409, "Only a paused debate can be finished.")
+        bus.forget(str(debate_id))  # its old stream already ended with `done`
+        _start(runner.run(debate_id, d.idea_text, d.idea_links, resume=True))
+        return {"id": str(debate_id), "status": "running"}
 
     async def _get(debate_id: uuid.UUID) -> Debate:
         d = await repo.get(debate_id)
@@ -157,7 +173,7 @@ def create_api(
         sid = str(debate_id)
 
         async def gen():
-            if d.status in ("completed", "failed") and not bus.has_stream(sid):
+            if d.status in ("completed", "failed", "paused") and not bus.has_stream(sid):
                 # finished earlier (or before a restart): one final event, client fetches the rest
                 yield _sse({"type": "done", "status": d.status, "error": d.error})
                 return

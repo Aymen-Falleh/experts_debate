@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     # Used when every key is rate limited on the main model: its daily quota is separate. Smaller
     # and less reliable at structured output, so it is not the first choice. Empty disables it.
     llm_fallback_model: str = "openai/gpt-oss-20b"
+    # Last resort, only when Groq is out. On Google's free tier, prompts are used to improve its
+    # products. Needs GEMINI_API_KEY; an empty model turns it off.
+    gemini_api_key: str = ""
+    llm_gemini_model: str = "gemini-3.5-flash-lite"
     llm_reasoning_effort: str = "low"  # gpt-oss reasoning tokens count against the free daily cap
     llm_timeout_seconds: float = 45.0
     llm_max_retries: int = 4

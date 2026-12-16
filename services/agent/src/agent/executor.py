@@ -11,6 +11,7 @@ from langchain_core.runnables import Runnable
 
 from agent.grounding import Grounder
 from agent.roles import Role
+from experts_shared.llm import QUOTA_ERRORS, ModelRecorder
 from experts_shared.prompts import format_context
 from experts_shared.settings import get_settings
 from experts_shared.tracing import build_run_config
@@ -60,16 +61,28 @@ class ExpertExecutor(AgentExecutor):
         prompt_ctx = format_context(prior, me=self.role.id)
         if notes:
             prompt_ctx = f"Research notes (from tools):\n{notes}\n\n{prompt_ctx}"
-        position = await chain.ainvoke(
-            {
-                "role": self.role.display_name,
-                "focus": self.role.focus,
-                "idea": payload["idea"],
-                "context": prompt_ctx,
-            },
-            config=config,
-        )
-        data = {"agent": self.role.id, **position.model_dump(), "grounding_used": used}
+        recorder = ModelRecorder()
+        config["callbacks"] = [*(config.get("callbacks") or []), recorder]  # type: ignore[misc]
+        try:
+            position = await chain.ainvoke(
+                {
+                    "role": self.role.display_name,
+                    "focus": self.role.focus,
+                    "idea": payload["idea"],
+                    "context": prompt_ctx,
+                },
+                config=config,
+            )
+            data = {
+                "agent": self.role.id,
+                **position.model_dump(),
+                "model": recorder.model,
+                "grounding_used": used,
+            }
+        except QUOTA_ERRORS:
+            # Not a failure of this expert: the moderator pauses the debate and asks again later.
+            log.warning("every model is out of quota")
+            data = {"agent": self.role.id, "error": "quota"}
         await event_queue.enqueue_event(
             new_data_message(data, context_id=context.context_id, task_id=context.task_id)
         )

@@ -58,6 +58,9 @@ export function Speech({ agent, msg, before, folded, live }: Props) {
           )}
         </div>
       )}
+      {msg?.model?.startsWith("gemini") && !folded && (
+        <p className="answered-by">Answered by Gemini, because the Groq quota was used up</p>
+      )}
       {msg?.researched && !missing && !folded && (
         <aside className="speech-note" aria-label={`${name} sources`}>
           <p>{msg.sources?.length ? "Researched on the web" : "Researched on the web; no pages were listed"}</p>

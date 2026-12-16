@@ -92,6 +92,7 @@ function Cast({ view, follow, onFollow }: { view: DebateView; follow: string | n
 
 interface Props {
   view: DebateView;
+  /** Starts over after a failure, or finishes a paused debate. */
   onRetry?: () => void;
   retrying?: boolean;
   retryError?: string | null;
@@ -103,6 +104,7 @@ export function DebateThread({ view, onRetry, retrying, retryError, reconnecting
   const [expanded, setExpanded] = useState(false);
   const stage = stageOf(view);
   const live = stage !== "over";
+  const paused = view.status === "paused";
   const long = view.idea.length > LONG_IDEA;
 
   const acts = new Set(view.rounds.map((r) => r.round));
@@ -147,12 +149,13 @@ export function DebateThread({ view, onRetry, retrying, retryError, reconnecting
       {stage === "verdict" && <p id="verdict" className="aside preparing">The moderator is writing the verdict</p>}
       {view.verdict && <Verdict view={view} />}
 
-      {view.status === "failed" && (
+      {(view.status === "failed" || paused) && (
         <div className="failure">
           <p role="alert">{view.error ?? "This debate stopped before it reached a verdict."}</p>
+          {paused && retryError == null && <p>Only the missing answers will be requested.</p>}
           {onRetry && (
             <button type="button" className="btn" onClick={onRetry} disabled={retrying}>
-              {retrying ? "Starting…" : "Try again"}
+              {retrying ? "Starting…" : paused ? "Finish this debate" : "Try again"}
             </button>
           )}
           {retryError && <p role="alert">{retryError}</p>}
@@ -164,6 +167,7 @@ export function DebateThread({ view, onRetry, retrying, retryError, reconnecting
         {typeof stage === "number" && (last ? `${roleLabel(last.agent)} ${last.availability === "ok" ? "has spoken" : "is unavailable this round"}. ${actTitle(stage)} in progress.` : `${actTitle(stage)} in progress.`)}
         {stage === "verdict" && "The moderator is writing the verdict."}
         {view.status === "completed" && "The debate is finished."}
+        {paused && "The debate is paused."}
       </p>
     </div>
   );

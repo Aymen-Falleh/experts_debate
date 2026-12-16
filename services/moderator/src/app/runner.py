@@ -9,7 +9,7 @@ from typing import Any
 
 from app.db import Debate
 from app.events import EventBus
-from app.graph import DebateError, Deps, build_graph
+from app.graph import DebateError, DebatePaused, Deps, build_graph, still_to_answer
 from app.scoring import compute_scores, publish_scores
 from experts_shared.tracing import build_run_config
 
@@ -20,14 +20,16 @@ GENERIC_ERROR = "Something went wrong while running this debate. Please try agai
 RECOVERY_MAX_AGE = timedelta(hours=1)  # older debates are failed, so a bad one cannot retry forever
 
 
-def _describe(node: str, update: dict[str, Any] | None) -> dict[str, Any]:
+def _describe(node: str, update: dict[str, Any] | None) -> dict[str, Any] | None:
     """Compact, UI-friendly event for one finished graph node."""
     ev: dict[str, Any] = {"type": "node", "node": node}
     update = update or {}
     if node == "select_agents":
         ev["selected"] = update.get("selected", [])
     elif node == "call_agent":
-        r = (update.get("results") or [{}])[0]
+        if not update.get("results"):
+            return None  # out of quota: this expert has not answered yet
+        r = update["results"][0]
         pos = r.get("position")
         ev.update(
             agent=r.get("agent"),
@@ -61,42 +63,64 @@ class DebateRunner:
         cfg = build_run_config(debate_id=did, run_name="debate")
         cfg["configurable"] = {"thread_id": did}  # checkpoint key
         status, error = "completed", None
+        selected: list[str] = []
         results: list[dict[str, Any]] = []
         verdict: dict[str, Any] | None = None
         try:
             if resume:
                 # The event bus died with the old process: replay what is already done, so the
                 # live view and the scores cover the whole debate.
-                saved = (await self.graph.aget_state(cfg)).values
+                snapshot = await self.graph.aget_state(cfg)
+                saved = snapshot.values
+                selected = saved.get("selected", [])
                 if saved.get("selected"):
-                    self.bus.publish(
-                        did, _describe("select_agents", {"selected": saved["selected"]})
-                    )
+                    self._publish(did, "select_agents", {"selected": saved["selected"]})
                 for r in saved.get("results", []):
                     results.append(r)
-                    self.bus.publish(did, _describe("call_agent", {"results": [r]}))
+                    self._publish(did, "call_agent", {"results": [r]})
                 verdict = saved.get("verdict")
                 if verdict:
-                    self.bus.publish(did, _describe("synthesize", {"verdict": verdict}))
+                    self._publish(did, "synthesize", {"verdict": verdict})
+                if snapshot.next == ("end_round",) and still_to_answer(saved):
+                    # Paused mid-round. Pass end_round without advancing, so the graph sends the
+                    # same round again, to the experts who have not answered.
+                    await self.graph.aupdate_state(
+                        cfg, {"current_round": saved["current_round"]}, as_node="end_round"
+                    )
             # input=None tells LangGraph to continue from the last checkpoint of this thread
             initial = None if resume else {"debate_id": did, "idea": idea, "links": links}
             async for chunk in self.graph.astream(initial, cfg, stream_mode="updates"):
                 for node, update in chunk.items():
-                    self.bus.publish(did, _describe(node, update))
-                    if node == "call_agent":
+                    self._publish(did, node, update)
+                    if node == "select_agents":
+                        selected = (update or {}).get("selected", [])
+                    elif node == "call_agent":
                         results.extend((update or {}).get("results", []))
                     elif node == "synthesize":
                         verdict = (update or {}).get("verdict")
         except Exception as exc:
-            log.exception("debate failed", extra={"debate_id": did})
+            if isinstance(exc, DebatePaused):
+                log.warning("debate paused: out of model quota", extra={"debate_id": did})
+                status = "paused"
+            else:
+                log.exception("debate failed", extra={"debate_id": did})
+                status = "failed"
             # details stay in the log; `error` is shown to the user
-            status, error = "failed", str(exc) if isinstance(exc, DebateError) else GENERIC_ERROR
-            await repo.set_status(debate_id, "failed", error=error)
+            error = str(exc) if isinstance(exc, DebateError) else GENERIC_ERROR
+            try:
+                await repo.save_progress(debate_id, selected=selected, results=results)
+            except Exception:  # the status matters more than the partial transcript
+                log.exception("could not save partial debate", extra={"debate_id": did})
+            await repo.set_status(debate_id, status, error=error)
         self.bus.publish(did, {"type": "done", "status": status, "error": error})
         if status == "completed":
             # After `done` and in a thread: the Langfuse flush blocks until it times out when
             # Langfuse is down, and must not delay the user or freeze the server.
             await asyncio.to_thread(publish_scores, did, compute_scores(results, verdict))
+
+    def _publish(self, did: str, node: str, update: dict[str, Any] | None) -> None:
+        if event := _describe(node, update):
+            self.bus.publish(did, event)
 
     async def recover(self, debates: list[Debate]) -> None:
         """Finish debates interrupted by a restart, one at a time to spare the LLM quota."""

@@ -152,3 +152,24 @@ test("source links keep a readable width on a laptop", async ({ page }) => {
     expect(box!.width, `at ${width}px`).toBeGreaterThanOrEqual(140);
   }
 });
+
+test("a paused debate can be finished", async ({ page }) => {
+  const paused = debate({
+    status: "paused", error: "The free model quota is used up for now.", selected_agents: ["sales", "engineer"],
+    rounds: [{ round: 1, messages: completed.rounds[0].messages }],
+  });
+  let resumed = false;
+  await page.route("**/api/debates**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/resume")) {
+      resumed = true;
+      return route.fulfill({ status: 202, headers: cors, json: { id: ID, status: "running" } });
+    }
+    const state = resumed ? completed : paused;
+    return route.fulfill({ headers: cors, json: path.endsWith(ID) ? state : [state] });
+  });
+  await page.goto(`/debate/${ID}`);
+  await expect(page.getByText("Walkers will pay")).toBeVisible();
+  await page.getByRole("button", { name: "Finish this debate" }).click();
+  await expect(page.getByRole("region", { name: "Final verdict" })).toContainText("Build a small pilot");
+});
