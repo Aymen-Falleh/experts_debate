@@ -63,29 +63,33 @@ See `docs/decisions/`. Tracing: every LLM/tool call carries `session_id=debate_i
 | Frontend | 3200 |
 
 ## Free-tier LLM budget (learned the hard way)
-Groq's free tier caps tokens **per model per day** (200k TPD on `gpt-oss-120b`). A 5-expert, 2-round debate on a reasoning model can burn a large share of it. Mitigations in code: specialists use a smaller model with its own bucket (`LLM_AGENT_MODEL`), `reasoning_effort=low`, concise-output prompts, and a global daily debate cap (Phase 6).
+When last checked (2026-12-16) Groq's free tier allowed **100 requests per day, 10 requests and 8k tokens per minute, per key and per model**. A debate takes roughly 13-25 requests. Mitigations in code: failover across keys and to a second model (below), `reasoning_effort=low`, concise prompts, and hourly and daily debate caps.
 
 ## Resilience behaviours (all covered by tests)
 | Failure | Behaviour |
 |---|---|
 | Agent card fetch fails | Agent excluded from the candidate pool; debate continues |
 | Selection LLM call fails | Falls back to all reachable agents |
-| Agent errors / times out (30s) | Marked `unavailable` for that round, retried next round; verdict confidence scaled down |
-| Process crash mid-debate | Resume from the Postgres LangGraph checkpoint without re-calling finished agents |
+| Agent errors / times out (60s) | Marked `unavailable` for that round, retried next round; verdict confidence scaled down |
+| No expert answers at all | Debate fails with a clear message; no verdict is made up |
+| Malformed model output | Strict JSON schema plus an explicit key list, 3 attempts; list fields come last because the model tends to drop the key after a list |
+| Verdict generation fails | Debate completes with an honest 0-confidence verdict pointing to the transcript |
+| Process restart mid-debate | On startup, debates under an hour old resume from their Postgres checkpoint without re-calling finished agents; older ones are marked failed |
+| Langfuse down | Prompts fall back to code defaults; scores are sent after `done`, off the event loop |
 
 ## Tool grounding (MCP)
 ```mermaid
 flowchart LR
   E[Specialist executor] -->|round 1 only| G[McpGrounder<br/>LangChain agent, <=2 tool calls]
   G -->|MCP streamable HTTP + secret| LR[read_url<br/>SSRF-guarded]
-  G -->|MCP| WS[search<br/>DuckDuckGo, 1h cache]
+  G -->|MCP| WS[search<br/>keyless web search, 1h cache]
   G -->|research notes| E
   E -->|notes + idea| C[Position chain] --> P[Position + grounding_used]
 ```
 Grounding is best-effort: if MCP or search is down, the agent proceeds without notes. `read_url` re-validates every redirect hop and rejects non-public IPs; residual risk is a DNS-rebinding race between validation and connect (documented trade-off for the MVP).
 
 ## Rate-limit failover
-`GROQ_API_KEY_FALLBACK` (optional) is used only on Groq `RateLimitError` via LangChain `with_fallbacks`; other errors surface. Check Groq's terms before relying on a second organisation's key for sustained load.
+On a Groq `RateLimitError` only (LangChain `with_fallbacks`; other errors surface): second key (`GROQ_API_KEY_FALLBACK`, optional) → fallback model (`LLM_FALLBACK_MODEL`, separate quota) on each key → back to the main model, waiting out the per-minute window. Check Groq's terms before relying on a second organisation's key for sustained load.
 
 ## Moderator API
 | Method | Path | Notes |
@@ -95,7 +99,7 @@ Grounding is best-effort: if MCP or search is down, the agent proceeds without n
 | GET | `/api/debates?ids=a,b` | states for ids the browser remembers (no accounts in MVP, so no global list) |
 | GET | `/api/debates/{id}/stream` | SSE: `status`, `node` events, then `done`. Late joiners get a replay; finished debates return a single `done` |
 
-Debates run as background asyncio tasks; the DB is the source of truth, so a refresh or a restart only loses the live replay, never the result.
+Debates run as background asyncio tasks; the DB is the source of truth, so a refresh or a restart never loses the result. The page reconnects by itself when the stream drops.
 
 ## Frontend data flow
 ```mermaid
