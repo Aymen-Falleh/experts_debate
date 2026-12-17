@@ -6,10 +6,12 @@ Updated 2026-12-17, on the local Docker stack with real models. Mostly Gemini an
 | Suite | Result |
 |---|---|
 | Backend (`uv run pytest`) | 141 passed |
-| Frontend unit tests (`npm test`) | 31 passed |
-| Browser tests with a fake API (`npm run e2e`) | 17 passed, on the final image |
-| Accessibility scan (axe, WCAG 2.1 AA) | No violations on the new-idea page, transcript (light and dark) or report |
+| Frontend unit tests (`npm test`) | 39 passed |
+| Browser tests with a fake API (`npm run e2e`) | 20 passed, on the final image |
+| Accessibility scan (axe, WCAG 2.1 AA) | No violations on the briefing (also with the history drawer open), transcript and printable report (light and dark), or the room report |
 | Browser tests with real debates (`npm run e2e:live`) | 3 passed, on the final image: reload, shared link, a page to read, a page without text |
+
+A real debate also ran from the briefing to the room report and the PDF in 54 seconds.
 
 The browser tests fail on any console or graphics error, missing styles, or a screen that does not show what it should.
 
