@@ -45,9 +45,10 @@ Three surfaces, one palette:
 
 | Surface | Job | Look |
 |---|---|---|
-| `/new` | Invite an idea | The room behind the form, always dark |
-| `/debate/[id]` | Experience the debate | Full-screen 3D, always dark |
+| `/new` | Invite an idea: the briefing | The room behind the desk, always dark |
+| `/debate/[id]` | Experience the debate, end on the case file | Full-screen 3D, always dark |
 | `/debate/[id]/transcript` | Read and check every claim | A plain page, light or dark |
+| `/debate/[id]/report` | Keep or print the case file | Paper: always light, made for A4 |
 
 Source of truth: `frontend/app/globals.css` for the interface, `frontend/components/stage/` for the room.
 
@@ -73,8 +74,23 @@ Familjen Grotesk names and labels; Literata is for everything that is spoken. Na
 - Subtitles light up word by word. Screen readers get each line once, as a whole.
 - The source card appears only when the line states something from a page.
 
-## The report
-Decision, one sentence and confidence; for and against with faces; fixes and the first test on the one tungsten panel; then reasons and the best counter-argument. At most three points per side.
+## The briefing (`components/briefing/`)
+- **Lamp:** the room image leans slightly towards the pointer. The lamp over the desk and the tungsten line on top of the brief grow as the idea gets longer (`--lit`). Light is attention, even before the debate.
+- **Brief check:** Customer, Place, Price and Problem light up in tungsten as the text covers them (`lib/brief.ts`). It is a hint that never blocks, and the hint line names the first missing piece.
+- **Links** are cyan chips, because links are evidence. Up to three; a link still being typed counts when it is valid.
+- **The table:** every seat with its question. When the idea is sent, the desk steps back and the seats light up in turn ("Calling the table…"). On an error the desk comes back with everything still typed.
+- **History** lives in a dark drawer ("Your debates"), on the briefing and in the room.
+
+## The case file (`components/report/CaseFile.tsx`)
+One component, two settings: `room` (dark, staged over the blurred, lit room) and `paper` (light, printable). Order:
+1. The idea, then the decision with its one sentence, then confidence as a number, a word and a row of 20 ticks.
+2. **How the table voted:** every expert's final stance, and the first one when they changed their mind.
+3. **For and against** face each other above a balance line. Each point has a face, a name and a cyan source chip or "own judgement".
+4. **The plan,** the one tungsten panel: numbered fixes on a line, and the first test to run before writing code.
+5. **Why** and **the strongest case against** (pull quote).
+6. **Sources:** the cited pages by site, with the other pages they read folded underneath.
+
+In the room it is staged: the decision alone, then the votes turn, the two sides slide in from their side, and the plan lands. At most three points per side.
 
 ## Motion and access
 - Reduced motion: still shots, no drift, no entrance effects; the story still plays.

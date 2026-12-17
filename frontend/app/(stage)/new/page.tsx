@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { NewDebateForm } from "@/components/NewDebateForm";
+import { Briefing } from "@/components/briefing/Briefing";
 
 export const metadata: Metadata = { title: "New debate | Experts Debate" };
 
 export default function NewPage() {
-  return <NewDebateForm />;
+  return <Briefing />;
 }

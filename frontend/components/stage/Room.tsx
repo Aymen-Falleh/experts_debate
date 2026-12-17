@@ -14,6 +14,7 @@ import { useDebate } from "@/lib/useDebate";
 import { StanceNote } from "../Speech";
 import { ACTING, CAST, seating } from "./cast";
 import { castingShot, hold, lineShot, newDirection, openingShot, quiet, setThinking, setVoice, sideOf, thinkingShot, verdictShot, wideShot } from "./direction";
+import { HistoryDrawer } from "../HistoryDrawer";
 import { Report, SourceLink } from "./Report";
 
 const Stage = dynamic(() => import("./Stage"), { ssr: false });
@@ -226,7 +227,10 @@ export function Room({ id }: { id: string }) {
       )}
 
       <header className="room-top">
-        <Link href="/new">New idea</Link>
+        <div>
+          <Link href="/new">New idea</Link>
+          <span className="max-md:hidden"><HistoryDrawer /></span>
+        </div>
         <div>
           {at >= 0 && <button type="button" aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? "Auto-play on" : "Auto-play off"}</button>}
           <button type="button" aria-pressed={muted} onClick={() => { setMuted(!muted); voice.setMuted(!muted); }}>{muted ? "Sound off" : "Sound on"}</button>

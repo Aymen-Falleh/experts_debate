@@ -21,7 +21,8 @@ More diagrams (graph, sequence, data flow): [`docs/architecture.md`](docs/archit
 ![The panel researching an idea](docs/img/thinking.jpg)
 | | |
 |---|---|
-| ![Maya makes her case](docs/img/speaking.jpg) | ![The report](docs/img/report.jpg) |
+| ![The briefing: the idea, what it covers, and who may judge it](docs/img/briefing.jpg) | ![Maya makes her case](docs/img/speaking.jpg) |
+| ![The case file: decision, votes, both sides](docs/img/report.jpg) | Every report can also be saved as a PDF from `/debate/{id}/report`. |
 
 ## Quick start
 

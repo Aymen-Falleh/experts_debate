@@ -85,6 +85,7 @@ export function Verdict({ view }: { view: DebateView }) {
       <div className="flex flex-wrap gap-3">
         <CopyButton label="Copy link" text={() => window.location.href} />
         <CopyButton label="Copy as Markdown" text={() => toMarkdown(view)} />
+        <a href={`/debate/${view.id}/report?print=1`} target="_blank" rel="noopener" className="btn-quiet">Download PDF</a>
       </div>
     </section>
   );

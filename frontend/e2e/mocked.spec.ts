@@ -92,6 +92,8 @@ test("an idea opens the room, and the story plays to the report one press at a t
   await expect(report).toContainText("Start without tracking");
   await expect(report).toContainText("Ask ten owners to prepay");
   await expect(report.getByRole("link", { name: "prices.example.com" })).toHaveAttribute("href", SOURCE.url);
+  await expect(report.getByText("Changed their mind")).toBeVisible();
+  await expect(report.getByRole("link", { name: "Download PDF" })).toHaveAttribute("href", `/debate/${ID}/report?print=1`);
 });
 
 test("auto-play needs no presses, and the verdict can be reached at once", async ({ page, allowedErrors }) => {
@@ -180,17 +182,72 @@ test("invalid input explains what to fix and sends nothing", async ({ page }) =>
   let posts = 0;
   page.on("request", (r) => r.method() === "POST" && posts++);
   await page.goto("/new");
-  const start = page.getByRole("button", { name: "Start debate" });
+  const start = page.getByRole("button", { name: "Open the war room" });
   const alert = page.locator("main").getByRole("alert");
   await start.click();
   await expect(alert).toContainText("at least 10 characters");
   await expect(page.getByLabel(/Your idea/)).toBeFocused();
   await page.getByLabel(/Your idea/).fill(IDEA);
-  await page.getByLabel(/Links/).fill(["a", "b", "c", "d"].map((h) => `https://${h}.co`).join("\n"));
+  await page.getByLabel(/Links/).fill("example.com");
   await start.click();
-  await expect(alert).toContainText("Use at most 3 links.");
+  await expect(alert).toContainText("Start each link with https://");
   await expect(page.getByLabel(/Links/)).toBeFocused();
   expect(posts).toBe(0);
+});
+
+test("the briefing: what the idea covers, links as chips, Ctrl+Enter, and the history drawer", async ({ page }) => {
+  await mockApi(page, [completed]);
+  await page.addInitScript(() => localStorage.setItem("experts-debate:ids", JSON.stringify(["11111111-1111-4111-8111-111111111111"])));
+  await page.goto("/new");
+  const covers = page.getByRole("list", { name: "What your idea covers" });
+  await page.getByRole("button", { name: /Leftover food/ }).click();
+  await expect(page.getByLabel(/Your idea/)).toBeFocused();
+  await expect(covers.locator("li[data-met=true]")).toHaveCount(4);
+  await expect(page.getByText("That's a clear brief.")).toBeVisible();
+
+  const links = page.getByLabel(/Links/);
+  for (const l of ["https://a.co", "https://b.co", "https://c.co"]) { await links.fill(l); await links.press("Enter"); }
+  await expect(links).toBeDisabled();
+  await page.getByRole("button", { name: "Remove link b.co" }).click();
+  await expect(links).toBeEnabled();
+
+  const open = page.getByRole("button", { name: /Your debates/ });
+  await expect(open).toContainText("1");
+  await open.click();
+  const drawer = page.getByRole("dialog", { name: "Your debates" });
+  await expect(drawer.getByRole("link", { name: IDEA })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(open).toBeFocused();
+
+  const sent = page.waitForRequest((r) => r.method() === "POST");
+  await page.getByLabel(/Your idea/).press("Control+Enter");
+  expect((await sent).postDataJSON()).toMatchObject({ links: ["https://a.co", "https://c.co"] });
+  await expect(page).toHaveURL(new RegExp(`/debate/${ID}$`));
+});
+
+test("the briefing fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApi(page, [completed]);
+  await page.goto("/new");
+  await expect(page.getByRole("button", { name: "Open the war room" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("the report prints as a plain page, also for an old debate", async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { printed: number }).printed = 0; window.print = () => { (window as unknown as { printed: number }).printed++; }; });
+  await mockApi(page, [staged]);
+  await page.goto(`/debate/${ID}/report?print=1`);
+  const report = page.getByRole("region", { name: "Go, with changes" });
+  await expect(report).toContainText("Ask ten owners to prepay");
+  await expect(report.getByText("Changed their mind")).toBeVisible(); // the engineer went from mixed to for
+  await expect(report.getByText(/Sources: 1 page cited/)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+
+  await mockApi(page, [completed]);
+  await page.goto(`/debate/${ID}/report`);
+  await expect(page.getByRole("region", { name: "The verdict" })).toContainText("Build a small pilot");
+  await expect(page.getByRole("button", { name: "Save as PDF or print" })).toBeEnabled();
 });
 
 for (const [name, status, detail, shown] of [
@@ -228,7 +285,7 @@ test("following one expert folds the others", async ({ page }) => {
 test("the theme choice is remembered", async ({ page }) => {
   await mockApi(page, [completed]);
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/new");
+  await page.goto(`/debate/${ID}/transcript`);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const light = await background();
   await page.getByRole("button", { name: "Switch between light and dark" }).click();

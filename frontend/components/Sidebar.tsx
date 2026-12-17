@@ -12,14 +12,14 @@ import { ThemeToggle } from "./ThemeToggle";
 const unfinished = (d: ApiDebate) => d.status === "queued" || d.status === "running";
 const STATUS_WORD = { queued: "Waiting", running: "In progress", paused: "Paused", failed: "Failed", completed: "" } as const;
 
-type Load = "loading" | "ready" | "failed";
+export type Load = "loading" | "ready" | "failed";
 const EMPTY: Record<Load, string> = {
   loading: "Loading your debates…",
   ready: "Your debates will be listed here.",
   failed: "Your debates could not be loaded. They will come back when the server does.",
 };
 
-function History({ items, load, onPick }: { items: ApiDebate[]; load: Load; onPick?: () => void }) {
+export function History({ items, load, onPick }: { items: ApiDebate[]; load: Load; onPick?: () => void }) {
   const nav = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const groups = new Map<string, ApiDebate[]>();
@@ -61,11 +61,10 @@ function History({ items, load, onPick }: { items: ApiDebate[]; load: Load; onPi
   );
 }
 
-export function Sidebar() {
+/** The debates this browser remembers, refreshed while any of them is still running. */
+export function useHistory() {
   const [items, setItems] = useState<ApiDebate[]>([]);
   const [load, setLoad] = useState<Load>("loading");
-  const [open, setOpen] = useState(true);
-  const drawer = useRef<HTMLDialogElement>(null);
   const busy = items.some(unfinished);
 
   const refresh = useCallback(async () => {
@@ -91,6 +90,14 @@ export function Sidebar() {
     const t = setInterval(refresh, 8000);
     return () => clearInterval(t);
   }, [busy, load, refresh]);
+
+  return { items, load };
+}
+
+export function Sidebar() {
+  const { items, load } = useHistory();
+  const [open, setOpen] = useState(true);
+  const drawer = useRef<HTMLDialogElement>(null);
 
   const close = () => drawer.current?.close();
   return (

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DebateThread } from "@/components/DebateThread";
-import { NewDebateForm } from "@/components/NewDebateForm";
+import { Briefing } from "@/components/briefing/Briefing";
+import { CaseFile } from "@/components/report/CaseFile";
 import type { DebateView } from "@/lib/types";
 
 const push = vi.fn();
@@ -88,53 +89,113 @@ describe("DebateThread", () => {
   });
 });
 
-describe("NewDebateForm", () => {
+/** Answers the history list with nothing, and the POST with `post`. */
+function api(post: Response) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) =>
+    init?.method === "POST" ? post : new Response("[]", { status: 200 }));
+}
+const posts = (m: ReturnType<typeof api>) => m.mock.calls.filter(([, init]) => init?.method === "POST");
+
+describe("Briefing", () => {
   beforeEach(() => {
     push.mockClear();
     vi.restoreAllMocks();
   });
 
   it("asks for a longer idea, then posts and navigates", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ id: "abc", status: "queued" }), { status: 202 }),
-    );
-    render(<NewDebateForm />);
-    const button = screen.getByRole("button", { name: "Start debate" });
+    const fetchMock = api(new Response(JSON.stringify({ id: "abc", status: "queued" }), { status: 202 }));
+    render(<Briefing />);
+    const button = screen.getByRole("button", { name: "Open the war room" });
     fireEvent.click(button);
     expect(screen.getByRole("alert")).toHaveTextContent("at least 10 characters");
     expect(screen.getByLabelText(/Your idea/)).toHaveFocus();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(posts(fetchMock)).toHaveLength(0);
     fireEvent.change(screen.getByLabelText(/Your idea/), { target: { value: "A marketplace for dog walkers" } });
     fireEvent.click(button);
     await waitFor(() => expect(push).toHaveBeenCalledWith("/debate/abc"));
-    expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toMatchObject({ idea_text: "A marketplace for dog walkers", links: [] });
+    expect(JSON.parse(posts(fetchMock)[0][1]!.body as string)).toMatchObject({ idea_text: "A marketplace for dog walkers", links: [] });
   });
 
-  it("surfaces API errors such as rate limits", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ detail: "rate limit exceeded: 5 per 1 hour" }), { status: 429 }),
-    );
-    render(<NewDebateForm />);
+  it("surfaces API errors such as rate limits and keeps the idea", async () => {
+    api(new Response(JSON.stringify({ detail: "rate limit exceeded: 5 per 1 hour" }), { status: 429 }));
+    render(<Briefing />);
     fireEvent.change(screen.getByLabelText(/Your idea/), { target: { value: "A marketplace for dog walkers" } });
-    fireEvent.click(screen.getByRole("button", { name: "Start debate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open the war room" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("rate limit exceeded");
     expect(push).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Your idea/)).toHaveDisplayValue("A marketplace for dog walkers");
+    expect(screen.getByRole("button", { name: "Open the war room" })).toBeEnabled();
   });
 
-  it("fills in an example idea and rejects links without https", () => {
-    render(<NewDebateForm />);
-    fireEvent.click(screen.getByRole("button", { name: "Maths tutor" }));
+  it("fills in an example and shows what the brief covers", () => {
+    render(<Briefing />);
+    fireEvent.click(screen.getByRole("button", { name: /Maths tutor/ }));
     expect(screen.getByLabelText(/Your idea/)).toHaveDisplayValue(/maths tutor/);
-    fireEvent.change(screen.getByLabelText(/Links/), { target: { value: "example.com" } });
-    expect(screen.getByText("Start each link with https://")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Your idea/)).toHaveFocus();
+    const covers = screen.getByRole("list", { name: "What your idea covers" });
+    expect(within(covers).getByText("Price").closest("li")).toHaveAttribute("data-met", "true");
   });
 
-  it("limits links to three", () => {
-    render(<NewDebateForm />);
+  it("adds links as chips, rejects ones without https, and stops at three", async () => {
+    const fetchMock = api(new Response(JSON.stringify({ id: "abc", status: "queued" }), { status: 202 }));
+    render(<Briefing />);
+    const input = screen.getByLabelText(/Links/);
+    fireEvent.change(input, { target: { value: "example.com" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByText("Start each link with https://")).toBeInTheDocument();
+    for (const l of ["https://a.co", "https://b.co", "https://c.co"]) {
+      fireEvent.change(input, { target: { value: l } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    }
+    expect(screen.getByRole("button", { name: "Remove link a.co" })).toBeInTheDocument();
+    expect(input).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove link b.co" }));
+    expect(input).toBeEnabled();
     fireEvent.change(screen.getByLabelText(/Your idea/), { target: { value: "A marketplace for dog walkers" } });
-    fireEvent.change(screen.getByLabelText(/Links/), { target: { value: "https://a.co\nhttps://b.co\nhttps://c.co\nhttps://d.co" } });
-    expect(screen.getByText("Use at most 3 links.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start debate" }));
-    expect(screen.getByLabelText(/Links/)).toHaveFocus();
+    fireEvent.change(input, { target: { value: "https://d.co" } }); // typed, never confirmed: still sent
+    fireEvent.click(screen.getByRole("button", { name: "Open the war room" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(JSON.parse(posts(fetchMock)[0][1]!.body as string).links).toEqual(["https://a.co", "https://c.co", "https://d.co"]);
+  });
+});
+
+describe("CaseFile", () => {
+  const page = { url: "https://www.prices.test/a", title: "Prices" };
+  const judged: DebateView = {
+    ...base, selected: ["engineer", "sales"],
+    rounds: [
+      { round: 1, messages: [
+        { agent: "engineer", availability: "ok", content: "", stance: "mixed", sources: [page] },
+        { agent: "sales", availability: "ok", content: "", stance: "support" },
+      ] },
+      { round: 2, messages: [{ agent: "engineer", availability: "ok", content: "", stance: "support" }] },
+    ],
+    verdict: {
+      verdict: "Build a pilot.", confidence: 0.72, dissent_summary: "Batteries die.", decision: "go_with_changes", first_test: "Ask ten owners to prepay",
+      points: [
+        { side: "pro", text: "Owners pay already", expert: "sales", source: page },
+        { side: "fix", text: "Drop tracking", expert: "engineer", source: null },
+      ],
+    },
+  };
+
+  it("shows the decision, the votes, both sides, the plan and the sources", () => {
+    render(<CaseFile view={judged} mode="paper" />);
+    const report = screen.getByRole("region", { name: "Go, with changes" });
+    expect(within(report).getByRole("meter", { name: "Confidence" })).toHaveAttribute("aria-valuetext", "72%, fairly sure");
+    expect(within(report).getByText("Changed their mind")).toBeInTheDocument();
+    expect(within(report).getByText("2 for")).toBeInTheDocument();
+    expect(within(report).getByText("Nobody made a case against it.")).toBeInTheDocument();
+    expect(within(report).getByText("Drop tracking")).toBeInTheDocument();
+    expect(within(report).getByText("Ask ten owners to prepay")).toBeInTheDocument();
+    expect(within(report).getByText("Sources: 1 page cited")).toBeInTheDocument();
+    expect(within(report).getByRole("link", { name: "prices.test" })).toHaveAttribute("href", page.url);
+  });
+
+  it("shows only what an old debate has", () => {
+    render(<CaseFile view={{ ...base, verdict: { verdict: "Maybe.", confidence: 0.5, dissent_summary: "" } }} mode="room" />);
+    expect(screen.getByRole("region", { name: "The verdict" })).toHaveTextContent("Maybe.");
+    expect(screen.queryByText("How the table voted")).toBeNull();
+    expect(screen.queryByText(/^Sources/)).toBeNull();
   });
 });

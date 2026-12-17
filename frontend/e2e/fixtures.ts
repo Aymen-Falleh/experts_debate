@@ -20,7 +20,7 @@ export const test = base.extend<{ allowedErrors: RegExp[] }>({
 });
 
 async function expectStyled(page: Page) {
-  const link = page.locator("a.btn, .room-next, .room-top a").first(); // in the DOM at every width
+  const link = page.locator("a.btn, button.btn, .room-next, .room-top a").first(); // in the DOM at every width
   const background = await link.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(background, "stylesheet is missing").not.toBe("rgba(0, 0, 0, 0)");
 }
@@ -28,8 +28,11 @@ async function expectStyled(page: Page) {
 export async function submitIdea(page: Page, idea: string, links: string[] = []) {
   await page.goto("/new");
   await page.getByLabel(/Your idea/).fill(idea);
-  if (links.length) await page.getByLabel(/Links/).fill(links.join("\n"));
-  await page.getByRole("button", { name: "Start debate" }).click();
+  for (const l of links) {
+    await page.getByLabel(/Links/).fill(l);
+    await page.getByLabel(/Links/).press("Enter");
+  }
+  await page.getByRole("button", { name: "Open the war room" }).click();
 }
 
 export { expect };
