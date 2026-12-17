@@ -16,8 +16,9 @@ class Settings(BaseSettings):
     # Last resort, only when Groq is out. On Google's free tier, prompts are used to improve its
     # products. Needs GEMINI_API_KEY; an empty model turns it off.
     gemini_api_key: str = ""
+    gemini_api_key_fallback: str = ""  # used when the first Gemini key is out too
     llm_gemini_model: str = "gemini-3.5-flash-lite"
-    llm_reasoning_effort: str = "low"  # gpt-oss reasoning tokens count against the free daily cap
+    llm_reasoning_effort: str = "medium"  # "low" saves quota, but argued noticeably worse
     llm_timeout_seconds: float = 45.0
     llm_max_retries: int = 4
 
@@ -29,6 +30,7 @@ class Settings(BaseSettings):
     internal_shared_secret: str = "change-me"  # noqa: S105
     agent_call_timeout_seconds: float = 60.0  # includes round-1 research + the position call
     grounding_budget_seconds: float = 20.0  # research may not consume the whole call budget
+    voice_url: str = ""  # empty: the room plays with subtitles only
     max_rounds: int = 2
     rate_limit_debates_per_ip_per_hour: int = 5
     daily_global_debate_cap: int = 50

@@ -17,6 +17,7 @@ class Role(BaseModel):
     id: str
     display_name: str
     focus: str
+    research: str  # kinds of facts to look up on the web
     skill: SkillSpec
 
 

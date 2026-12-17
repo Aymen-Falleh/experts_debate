@@ -1,11 +1,11 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- local images, already sized and compressed */
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { createDebate } from "@/lib/api";
 import { rememberId } from "@/lib/history";
 import { ROLES } from "@/lib/roles";
-import { RoleMark } from "./icons";
 
 const MIN = 10;
 const MAX = 4000;
@@ -58,16 +58,17 @@ export function NewDebateForm() {
 
   return (
     <div className="opening">
+      <img className="opening-room" src="/img/room.webp" alt="" width={1920} height={1047} fetchPriority="high" />
       <form onSubmit={submit}>
-        <h1>Put your idea on stage</h1>
+        <h1>Bring an idea into the war room</h1>
         <label>
           <span>Your idea</span>
-          <textarea ref={ideaRef} value={idea} onChange={(e) => setIdea(e.target.value)} rows={3} maxLength={MAX}
-            className={idea.length > 120 ? "idea-input idea-long" : "idea-input"}
-            placeholder="What is it, and who is it for?" aria-describedby="idea-hint" />
+          <textarea ref={ideaRef} value={idea} onChange={(e) => setIdea(e.target.value)} rows={4} maxLength={MAX}
+            className={idea.length > 220 ? "idea-input idea-long" : "idea-input"}
+            placeholder="What is it, who is it for, where, and at what price?" aria-describedby="idea-hint" />
         </label>
         <p id="idea-hint" className="hint">
-          {idea.length > 0 && missing > 0 ? `${missing} more characters needed` : `${idea.length} of ${MAX} characters`}
+          {idea.length > 0 && missing > 0 ? `${missing} more characters needed` : "The more you say about the customer and the price, the sharper the debate."}
         </p>
         <div className="examples">
           <span>Or try</span>
@@ -82,20 +83,19 @@ export function NewDebateForm() {
         </label>
         <p id="links-hint" aria-live="polite" className={linkError ? "hint text-against" : "hint"}>{linkError ?? `One per line, up to ${MAX_LINKS}`}</p>
         {error && <p role="alert" className="text-against">{error}</p>}
-        <button type="submit" disabled={busy} className="btn btn-large">{busy ? "Starting…" : "Start debate"}</button>
-        <p className="hint">Usually takes about a minute. It runs on free model quotas, so debates per hour are limited.</p>
+        <button type="submit" disabled={busy} className="btn btn-large">{busy ? "Opening the room…" : "Start debate"}</button>
+        <p className="hint">They search the web first, so it takes about a minute. Free model quotas limit how many you can run per hour.</p>
       </form>
       <section className="company" aria-labelledby="company-title">
-        <h2 id="company-title">Who might be cast</h2>
-        <dl>
+        <h2 id="company-title">Who may be at the table</h2>
+        <ul>
           {Object.entries(ROLES).map(([id, r]) => (
-            <div key={id}>
-              <dt><RoleMark agent={id} />{r.label}</dt>
-              <dd>{r.looksFor}</dd>
-            </div>
+            <li key={id} style={{ "--accent": r.accent } as React.CSSProperties}>
+              <img src={`/cast/portraits/${id}.webp`} alt="" width={52} height={52} />
+              <div><strong>{r.name}</strong><span>{r.label}. {r.trait}</span></div>
+            </li>
           ))}
-        </dl>
-        <p>The moderator casts two to five of them. They speak, answer each other, then you get a verdict.</p>
+        </ul>
       </section>
     </div>
   );

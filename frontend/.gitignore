@@ -46,3 +46,5 @@ next-env.d.ts
 
 # written by `next dev`
 /AGENTS.md
+
+# locally generated voices for the visual sample

@@ -1,42 +1,51 @@
-# MVP QA report
+# QA report
 
-Updated 2026-12-16. "Live" means the local Docker stack with real Groq calls.
+Updated 2026-12-17, on the local Docker stack with real models. Mostly Gemini answered, because Groq's daily quota ran out during testing.
 
-## Live checks
-| Check | Result |
-|---|---|
-| The idea that first failed ("sell websites for local business in Tunisia") | Pass: 45s, every expert answered, 78% confidence |
-| Moderator restarted after round 1, page left open | Pass: the debate finished with 6/6 answers and the page caught up by itself |
-| One expert killed right after being picked, with Langfuse stopped | Pass: finished in 25s, expert shown as unavailable, confidence lowered to 30% |
-| Links to localhost, an internal service, cloud metadata and `[::1]` | Pass: all refused |
-| Public link redirecting to a private address | Not shown live: the test site returned 403. Unit tests cover it |
-| Langfuse 4.99: traces, scores, token counts, stored prompts | Pass, checked through its API |
-| Every model quota used up | Debates used to "complete" with 0% confidence. Now they fail with a clear message (unit tested) |
-
-The live debates ran with the then-current source mounted into the containers. The images built from `main` at b24aff2 were then started on their own: every container came up healthy and the mocked browser suite passed against them. No real debate has run on those images yet.
-
-## Browser tests (`frontend/e2e/`)
+## Automatic checks
 | Suite | Result |
 |---|---|
-| `npm run e2e` (mocked API, 10 tests) | Pass |
-| `npm run e2e:live` (3 real debates) | **Not run yet:** needs about 50 requests of Groq quota |
+| Backend (`uv run pytest`) | 141 passed |
+| Frontend unit tests (`npm test`) | 31 passed |
+| Browser tests with a fake API (`npm run e2e`) | 17 passed, on the final image |
+| Accessibility scan (axe, WCAG 2.1 AA) | No violations on the new-idea page, transcript (light and dark) or report |
+| Browser tests with real debates (`npm run e2e:live`) | 3 passed, on the final image: reload, shared link, a page to read, a page without text |
 
-The mocked suite covers the full flow, shared links and reloads, invalid input, rate limit, rejected link, failed debate, following an expert, theme, phone layout and source links at laptop widths. Every test also fails on console errors or missing styles.
+The browser tests fail on any console or graphics error, missing styles, or a screen that does not show what it should.
 
-## Accessibility
-Text colours are at least 4.5:1 in both themes. Keyboard focus, announcements and reduced motion were reviewed in code and partly covered by tests. Not tested with an actual screen reader or at 200% zoom.
+## Used like a real person
+Full debates were played through the interface at normal pace, letting every line finish, with a picture of every line checked by eye.
 
-## Bugs found and fixed
-- Experts dropped out because the model returned malformed answers
-- Debates stayed "running" forever after a restart
-- A slow or stopped Langfuse delayed the end of a debate
-- Raw Python errors and bare status codes were shown to users
-- Losing the connection erased the rounds already on screen
-- Debates nobody answered got a made-up 0% verdict
-- Search results sometimes linked to unusable redirect addresses
-- Experts copied each other in round 2 (see [eval-report.md](eval-report.md))
+| What | Measured |
+|---|---|
+| Idea to finished debate | 19-43 s over 8 timed debates |
+| First voice | about 14 s after the round title: the slowest moment. Shorter first lines and ordered recording were added afterwards |
+| Other voices | usually under 0.5 s; up to about 6 s on long lines |
+| Frame rate at 1600x900 while recording voices | 28-49 fps |
+| Memory, without Langfuse | fits in 5.7 GB. With Langfuse it starts swapping and voices fall behind |
 
-## Known gaps
-- Groq allowed 100 requests per day and 10 per minute, per key and model, when last checked. A debate takes roughly 13-25, so heavy use will hit the limit.
-- Image upload is accepted by the API but unused.
-- No sustained load test.
+## Are the results useful?
+
+Thirteen debates on 11 made-up ideas were run while the prompts were being improved, and the results read as their founder would.
+
+- **Sources:** 183 of 266 reasons (69%) link to a page that contains their figures. The rest are marked as the expert's own judgement.
+- **Content:** debates named real local competitors (SHARPOS, Social Media Club Tunisia, Prorec Normandie) and real prices, and ended with a test and usually a stop condition.
+- **Verdicts:** the first versions said "don't build it" to 5 of 6 ideas. After the prompt change, 7 debates gave 5 "go, with changes" and 2 "don't build it" (a food-waste app facing a dominant rival, and balloon flights). Nothing has received a plain "go", and confidence clusters around 80%, so treat the percentage as a rough signal.
+
+**Faithfulness of the spoken scenes:** 77 lines from 6 debates were compared with the written answers by a model. It flagged 6. Read by hand: 2 were the "talks about themselves" bug (fixed), 2 looked like false alarms and 2 were real: one figure attached to the wrong thing, one argument borrowed from a colleague. The written answers remain the record.
+
+## Bugs found by playing it
+- Made-up statistics presented as facts
+- Advert links shown as sources
+- "Pros" that argued against the idea, and verdicts that were too often "no"
+- The picture froze when quality changed, while sound and text carried on
+- The camera stayed on the thinking scene after a long wait
+- Waiting voice requests blocked the rest of the app
+- The entry screen covered the Transcript and Sound buttons
+- Constant health checks slowed everything down
+
+## Not tested
+- A human listening to the voices or judging lip timing
+- A real screen reader, 200% zoom, a real phone, browsers other than Chrome
+- Groq's strict mode with the new answer formats beyond the first two debates
+- Sustained load

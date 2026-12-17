@@ -1,16 +1,9 @@
 import { useState } from "react";
-import { roleLabel } from "@/lib/roles";
-import type { AgentMsg, Stance } from "@/lib/types";
+import { castName, roleLabel } from "@/lib/roles";
+import { siteOf } from "@/lib/sources";
+import type { AgentMsg, Source, Stance } from "@/lib/types";
 import { STANCE_WORD } from "@/lib/view";
 import { RoleMark } from "./icons";
-
-const host = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-};
 
 /** A stance as a stage direction: "(against)", or "(was mixed, now against)" after a change of mind. */
 export function StanceNote({ stance, before }: { stance: Stance; before?: Stance | null }) {
@@ -20,6 +13,12 @@ export function StanceNote({ stance, before }: { stance: Stance; before?: Stance
       ({changed ? `was ${STANCE_WORD[before]}, now ${STANCE_WORD[stance]}` : STANCE_WORD[stance]})
     </span>
   );
+}
+
+/** What a claim rests on: a page, or only the expert's own judgement. */
+export function Backing({ source }: { source?: Source | null }) {
+  if (!source) return <span className="backing">own judgement</span>;
+  return <a className="backing" href={source.url} target="_blank" rel="noreferrer noopener" title={source.title || source.url}>{siteOf(source.url)}</a>;
 }
 
 interface Props {
@@ -39,7 +38,7 @@ export function Speech({ agent, msg, before, folded, live }: Props) {
     <article aria-label={`${name} position`} className={`speech ${folded ? "speech-folded" : ""}`}>
       <header className="speech-name">
         <RoleMark agent={agent} />
-        <h3>{name}</h3>
+        <h3>{castName(agent)}, {name}</h3>
         {msg?.stance && <StanceNote stance={msg.stance} before={before} />}
       </header>
 
@@ -51,9 +50,9 @@ export function Speech({ agent, msg, before, folded, live }: Props) {
         <div className={live && !uncovered ? "speech-body enter" : "speech-body"} onAnimationEnd={() => setUncovered(true)}>
           <p className="whitespace-pre-wrap">{msg.content}</p>
           {!!msg.reasons?.length && (
-            <details>
+            <details open>
               <summary>{msg.reasons.length === 1 ? "Main reason" : `${msg.reasons.length} reasons`}</summary>
-              <ul>{msg.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+              <ul>{msg.reasons.map((r) => <li key={r.text}>{r.text} <Backing source={r.source} /></li>)}</ul>
             </details>
           )}
         </div>
@@ -68,7 +67,7 @@ export function Speech({ agent, msg, before, folded, live }: Props) {
             <ul>
               {msg.sources.slice(0, 3).map((s) => (
                 <li key={s.url}>
-                  <a href={s.url} target="_blank" rel="noreferrer noopener" title={s.title || s.url}>{host(s.url)}</a>
+                  <a href={s.url} target="_blank" rel="noreferrer noopener" title={s.title || s.url}>{siteOf(s.url)}</a>
                 </li>
               ))}
             </ul>

@@ -1,6 +1,7 @@
 id: marketing
 display_name: Marketing
 focus: Judge audience fit, positioning and differentiation. Name the target segment and the sharpest competitor.
+research: named competitors and how they position themselves; size or growth of this market; how this audience finds and talks about such products
 skill:
   id: market-fit-evaluation
   name: Market Fit Evaluation

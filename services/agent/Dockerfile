@@ -8,8 +8,9 @@ ENV UV_HTTP_RETRIES=10 UV_HTTP_TIMEOUT=60 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=cop
 COPY pyproject.toml uv.lock ./
 COPY shared/pyproject.toml shared/
 COPY services/agent/pyproject.toml services/agent/
-RUN mkdir -p shared/src/experts_shared services/agent/src/agent \
- && touch shared/src/experts_shared/__init__.py services/agent/src/agent/__init__.py \
+COPY services/voice/pyproject.toml services/voice/
+RUN mkdir -p shared/src/experts_shared services/agent/src/agent services/voice/src/voice \
+ && touch shared/src/experts_shared/__init__.py services/agent/src/agent/__init__.py services/voice/src/voice/__init__.py \
  && uv sync --frozen --no-dev --package experts-agent
 
 COPY shared shared
@@ -20,5 +21,5 @@ RUN useradd -m app && chown -R app /app
 USER app
 ENV PATH="/app/.venv/bin:$PATH" PORT=8000
 EXPOSE 8000
-HEALTHCHECK --interval=10s --timeout=3s CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/health')"
+HEALTHCHECK --interval=60s --timeout=5s --start-period=30s --start-interval=3s CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/health')"
 CMD ["sh", "-c", "uvicorn --factory agent.main:app_from_env --host 0.0.0.0 --port $PORT"]

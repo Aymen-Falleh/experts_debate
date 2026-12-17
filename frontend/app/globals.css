@@ -1,55 +1,53 @@
 @import "tailwindcss";
 
-/* A playscript: a white page inside a violet cover. Names hang in the margin, stances are stage
-   directions in words, sources are margin notes, and the verdict is the closing speech. */
+/* Outside the room: the same green table and tungsten light. The transcript stays a page to read,
+   with stances as stage directions in words and a source beside every claim. */
 :root {
   color-scheme: light;
   --page: #ffffff;
-  --ink: #1b1a2e;
-  --soft: #5a5873;
-  --rule: #d9d8e8;
-  --cover: #4b3fd1;
-  --cover-ink: #ffffff;
-  --cover-soft: #dcd9ff;
-  --cover-hover: #3d32b4;
-  --link: #4b3fd1;
-  --cue: #ff6a3d;
-  --cue-hover: #ff8259;
-  --cue-ink: #1b1a2e;
-  --closing: #cfd6ff;
-  --closing-ink: #1b1a2e;
-  --closing-soft: #3d3b5c;
+  --ink: #15201d;
+  --soft: #51605b;
+  --rule: #d3ddd9;
+  --cover: #0b1413;
+  --cover-ink: #f3f4ee;
+  --cover-soft: #a9b8b1;
+  --cover-hover: #1c2c29;
+  --link: #0b6b5b;
+  --cue: #ffd08a;
+  --cue-hover: #ffdfae;
+  --cue-ink: #17130a;
+  --closing: #dcefe8;
+  --closing-ink: #10201c;
+  --closing-soft: #3c524b;
   --for: #0b6b4f;
   --mixed: #7a5200;
   --against: #b3203f;
-  --role-marketing: #b8336a;
-  --role-sales: #a34a00;
-  --role-product: #4b3fd1;
-  --role-teamlead: #0b6e86;
-  --role-engineer: #2c7a3f;
+  --role-marketing: #b23a24;
+  --role-sales: #8a5a00;
+  --role-product: #1f5f9e;
+  --role-teamlead: #0b6e56;
+  --role-engineer: #6a42b0;
   --role-ink: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --page: #16152a; --ink: #ecebfa; --soft: #aeabce; --rule: #35335a;
-    --cover: #2c2585; --cover-ink: #ffffff; --cover-soft: #cbc6ff; --cover-hover: #3a32a3;
-    --link: #b0a9ff; --cue: #ff7d54; --cue-hover: #ff9674; --cue-ink: #16152a;
-    --closing: #343068; --closing-ink: #f3f2ff; --closing-soft: #cbc6ff;
-    --for: #6fd6ae; --mixed: #f0c05c; --against: #ff93a6;
-    --role-marketing: #ff9cc2; --role-sales: #ffb074; --role-product: #b0a9ff;
-    --role-teamlead: #7fd3e8; --role-engineer: #8fdba0; --role-ink: #16152a;
+    --page: #0e1716; --ink: #eef2ec; --soft: #a9b8b1; --rule: #2a3a36;
+    --cover: #070d0c; --cover-hover: #1a2926;
+    --link: #86dfc6; --closing: #19302a; --closing-ink: #f1f5ef; --closing-soft: #b7cac2;
+    --for: #7fe0bb; --mixed: #ffd27a; --against: #ff9d8c;
+    --role-marketing: #ff8f7a; --role-sales: #ffc565; --role-product: #8fc7ff;
+    --role-teamlead: #7fe0bb; --role-engineer: #c9a6ff; --role-ink: #0e1716;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #16152a; --ink: #ecebfa; --soft: #aeabce; --rule: #35335a;
-  --cover: #2c2585; --cover-ink: #ffffff; --cover-soft: #cbc6ff; --cover-hover: #3a32a3;
-  --link: #b0a9ff; --cue: #ff7d54; --cue-hover: #ff9674; --cue-ink: #16152a;
-  --closing: #343068; --closing-ink: #f3f2ff; --closing-soft: #cbc6ff;
-  --for: #6fd6ae; --mixed: #f0c05c; --against: #ff93a6;
-  --role-marketing: #ff9cc2; --role-sales: #ffb074; --role-product: #b0a9ff;
-  --role-teamlead: #7fd3e8; --role-engineer: #8fdba0; --role-ink: #16152a;
+  --page: #0e1716; --ink: #eef2ec; --soft: #a9b8b1; --rule: #2a3a36;
+  --cover: #070d0c; --cover-hover: #1a2926;
+  --link: #86dfc6; --closing: #19302a; --closing-ink: #f1f5ef; --closing-soft: #b7cac2;
+  --for: #7fe0bb; --mixed: #ffd27a; --against: #ff9d8c;
+  --role-marketing: #ff8f7a; --role-sales: #ffc565; --role-product: #8fc7ff;
+  --role-teamlead: #7fe0bb; --role-engineer: #c9a6ff; --role-ink: #0e1716;
 }
 
 @theme inline {
@@ -144,7 +142,7 @@
   .progress li[data-state="now"] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -0.45em 0 color-mix(in srgb, var(--cue) 55%, transparent); }
 
   .cast { @apply max-w-3xl; }
-  .cast h2, .act h2, .company h2 { @apply mb-4 text-2xl font-bold; letter-spacing: -0.01em; }
+  .cast h2, .act h2 { @apply mb-4 text-2xl font-bold; letter-spacing: -0.01em; }
   .cast li button { @apply flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors; margin-inline: -0.5rem; width: calc(100% + 1rem); }
   .cast li button:hover { background: color-mix(in srgb, var(--closing) 45%, transparent); }
   .cast li button[aria-pressed="true"] { background: var(--closing); color: var(--closing-ink); }
@@ -204,32 +202,34 @@
   .failure { @apply flex flex-col items-start gap-4 text-lg; }
   .failure > p, p.failure { color: var(--against); }
 
-  /* Title page: a new debate */
-  .opening { @apply mx-auto grid w-full max-w-6xl gap-12 px-5 py-8 md:px-10 md:py-12 xl:grid-cols-[minmax(0,1fr)_20rem]; }
-  .opening form { @apply flex flex-col items-start gap-3; }
-  .opening h1 { @apply mb-4 text-2xl font-bold; letter-spacing: -0.01em; }
+  /* The briefing: the room is waiting behind the form. Dark in both themes, like the room. */
+  .opening {
+    @apply relative isolate flex min-h-full flex-col justify-between gap-10 overflow-hidden px-5 py-8 md:px-12 md:py-12;
+    background: #050707; color: #f3f4ee; --soft: #b5c0ba; --focus: #ffe2ae; --against: #ff9d8c;
+  }
+  .opening-room { @apply absolute inset-0 -z-10 size-full object-cover; object-position: 62% 50%; animation: opening-drift 26s ease-in-out infinite alternate; }
+  .opening::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgb(5 7 7 / 0.96) 22%, rgb(5 7 7 / 0.72) 52%, rgb(5 7 7 / 0.12) 82%), linear-gradient(transparent 60%, rgb(5 7 7 / 0.9)); }
+  .opening form { @apply flex w-full max-w-2xl flex-col items-start gap-3; }
+  .opening h1 { @apply mb-3 font-bold; font-size: clamp(2.4rem, 1.4rem + 3.6vw, 4.4rem); line-height: 0.98; letter-spacing: -0.035em; }
   .opening label { @apply flex w-full flex-col gap-1.5 font-semibold; }
-  .opening textarea {
-    @apply w-full resize-y rounded-md px-4 py-3 font-normal;
-    background: transparent; color: var(--ink); border: 1px solid var(--soft);
-  }
-  .opening textarea::placeholder { color: var(--soft); opacity: 1; }
+  .opening textarea { @apply w-full resize-y rounded-md px-4 py-3 font-normal; background: rgb(10 18 17 / 0.78); color: #f3f4ee; border: 1px solid #5e6d67; }
+  .opening textarea::placeholder { color: #9fb0a8; opacity: 1; }
   .opening textarea:focus { outline: 3px solid var(--focus); outline-offset: 1px; }
-  /* The idea is the title of the play, so it is typed where and how the title will appear. */
-  .opening .idea-input {
-    @apply rounded-none px-0 text-3xl font-bold md:text-5xl;
-    border: 0; border-bottom: 3px solid var(--ink); line-height: 1.12; letter-spacing: -0.02em;
-  }
-  .opening .idea-input.idea-long { @apply text-xl md:text-2xl; line-height: 1.35; letter-spacing: 0; }
+  .opening .idea-input { @apply text-xl md:text-2xl; font-family: var(--font-serif); line-height: 1.4; }
+  .opening .idea-input.idea-long { @apply text-lg md:text-xl; }
   .hint { color: var(--soft); }
   .hint.text-against { color: var(--against); }
-  .examples { @apply mb-5 flex flex-wrap items-center gap-2; color: var(--link); }
+  .examples { @apply mb-4 flex flex-wrap items-center gap-2; }
   .examples > span { color: var(--soft); }
   .opening .btn-large { @apply mt-3; }
-  .company dl { @apply flex flex-col gap-4; }
-  .company dt { @apply flex items-center gap-2.5 text-lg font-semibold; }
-  .company dd { @apply pl-9.5; font-family: var(--font-serif); color: var(--soft); }
-  .company > p { @apply mt-6 max-w-prose; }
+  .company h2 { @apply mb-4 text-xl font-bold; }
+  .company ul { @apply flex flex-wrap gap-x-8 gap-y-4; }
+  .company li { @apply flex items-center gap-3; }
+  .company img { @apply size-13 rounded-full; box-shadow: 0 0 0 2px var(--accent); }
+  .company strong { @apply block text-lg leading-tight; color: var(--accent); }
+  .company span { color: #d5dcd6; }
+  @keyframes opening-drift { from { transform: scale(1.02); } to { transform: scale(1.09) translateX(-1.2%); } }
+  @media (prefers-reduced-motion: reduce) { .opening-room { animation: none; } }
 
   /* One authored moment: a speech is uncovered line by line as it arrives. */
   .enter { animation: uncover 700ms cubic-bezier(0.16, 1, 0.3, 1); }
@@ -240,4 +240,136 @@
     .enter, .preparing::after { animation: none; }
     html { scroll-behavior: auto; }
   }
+}
+
+/* The war room: text floats over the 3D scene, lit like it. Always dark, whatever the theme. */
+@layer components {
+  .backing { @apply whitespace-nowrap text-[0.875rem]; font-family: var(--font-sans); color: var(--soft); }
+  a.backing { color: var(--link); text-decoration: underline; text-underline-offset: 0.2em; }
+  .verdict .backing { color: inherit; }
+  .all-sources { @apply flex list-decimal flex-col gap-1 pl-5; overflow-wrap: anywhere; }
+  .all-sources a { text-decoration: underline; text-underline-offset: 0.2em; }
+  .all-sources span { @apply text-[0.9rem]; color: var(--closing-soft); }
+
+  .room { position: fixed; inset: 0; overflow: hidden; background: #050707; color: #f3f4ee; --focus: #ffe2ae; --for: #7fe0bb; --mixed: #ffd27a; --against: #ff9d8c; --accent: #f2ead8; }
+  .room-canvas { position: absolute; inset: 0; }
+  .room-canvas::after { content: ""; position: absolute; inset: auto 0 0; height: 46%; pointer-events: none; background: linear-gradient(transparent, rgb(3 5 5 / 0.82)); transition: opacity 600ms; }
+  .room[data-beat="casting"] .room-canvas::after, .room[data-beat="report"] .room-canvas::after { opacity: 0; }
+  /* Letterbox bars slide in while somebody has the floor. */
+  .room::before, .room::after { content: ""; position: absolute; inset-inline: 0; z-index: 1; height: 5.5vh; pointer-events: none; background: #000; transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .room::before { top: 0; transform: translateY(-100%); }
+  .room::after { bottom: 0; transform: translateY(100%); }
+  .room[data-beat="line"]::before, .room[data-beat="line"]::after, .room[data-beat="casting"]::before, .room[data-beat="casting"]::after { transform: none; }
+  .room > *:not(.room-canvas) { z-index: 2; }
+  .room > .room-top { z-index: 3; } /* always within reach, also over the entry screen and the report */
+  .room-message { @apply grid justify-items-start gap-4 p-8 text-lg; }
+  .room button, .room-top a, .report footer a { @apply inline-flex min-h-11 items-center rounded-md px-4 font-medium; color: #f3f4ee; background: rgb(8 12 12 / 0.62); }
+  .room button:hover:not(:disabled), .room-top a:hover, .report footer a:hover { background: rgb(40 52 50 / 0.8); }
+  .room button:disabled { color: #9aa39e; }
+  .room .room-next, .report footer a.room-next { @apply px-6 text-lg font-bold; background: #ffdfa6; color: #17130a; }
+  .room .room-next:hover:not(:disabled), .report footer a.room-next:hover { background: #fff0cf; }
+  .room .room-next:disabled { background: #39403d; color: #c3cac5; }
+  .room .room-next[data-ready="true"]:not(:disabled) { animation: room-ready 1.8s ease-in-out infinite; }
+  .room-top { @apply absolute inset-x-0 top-0 flex flex-wrap justify-between gap-2 p-3 md:p-4; }
+  .room-top > div { @apply flex flex-wrap gap-2; }
+  .room-gate { @apply absolute inset-0 grid content-center justify-items-center gap-7 px-6 text-center; background: radial-gradient(closest-side, rgb(5 7 7 / 0.55), rgb(5 7 7 / 0.92)); }
+  .room-gate h1 { @apply max-w-4xl font-bold; font-size: clamp(1.6rem, 1rem + 3.2vw, 3.6rem); line-height: 1.08; letter-spacing: -0.02em; }
+  .room-gate p { color: #b9c1bb; }
+  .room-act { @apply pointer-events-none absolute inset-x-0 top-[16%] text-center; animation: room-title 3.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .room-act h2 { @apply text-6xl font-bold md:text-8xl; letter-spacing: -0.035em; }
+  .room-act p { @apply text-xl md:text-2xl; }
+
+  .room-card { @apply pointer-events-none absolute bottom-[20%] left-[8%] max-md:bottom-[24%]; text-shadow: 0 2px 24px #000; }
+  .room-card h2 { @apply font-bold; font-size: clamp(3.4rem, 2rem + 7vw, 8rem); line-height: 0.9; letter-spacing: -0.04em; color: var(--accent); animation: card-name 620ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .room-card p { @apply mt-3 text-xl font-semibold md:text-2xl; animation: card-name 620ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .room-card p + p { @apply mt-1 font-normal; font-family: var(--font-serif); color: #d5dad4; animation-delay: 220ms; }
+
+  .room-wait { @apply pointer-events-none absolute inset-x-0 bottom-28 grid justify-items-center gap-4 px-6 text-center; text-shadow: 0 1px 14px #000; }
+  .room-wait > p { font-family: var(--font-serif); font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); }
+  .room-wait > p::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: room-dots 1.6s steps(1) infinite; }
+  .room-wait ul { @apply flex flex-wrap justify-center gap-x-6 gap-y-2 text-lg font-semibold; }
+  .room-wait li { @apply flex items-center gap-2; color: var(--accent); transition: opacity 500ms; }
+  .room-wait li::before { content: ""; @apply size-3 rounded-full; border: 2px solid currentColor; background: currentColor; }
+  .room-wait li[data-busy="true"] { opacity: 0.75; }
+  .room-wait li[data-busy="true"]::before { background: none; border-top-color: transparent; animation: room-spin 900ms linear infinite; }
+
+  .room-speech { @apply pointer-events-none absolute inset-x-0 bottom-[6.6rem] mx-auto max-w-4xl px-6 text-center; text-shadow: 0 1px 14px #000, 0 0 3px #000; }
+  .room-name { @apply mb-2 flex flex-wrap items-baseline justify-center gap-x-3 text-lg; }
+  .room-name strong { @apply text-2xl; color: var(--accent); }
+  .room-line { font-family: var(--font-serif); font-size: clamp(1.15rem, 0.95rem + 1vw, 1.7rem); line-height: 1.4; text-wrap: balance; }
+  .room-line span { color: #a9b1ab; transition: color 160ms; }
+  .room-line span[data-said="true"] { color: #fbfbf4; }
+  .room-source { @apply absolute right-4 top-[5.2rem] max-w-64 rounded-md px-4 py-3 text-[0.95rem] md:right-8 md:top-[22%]; background: rgb(9 18 19 / 0.82); box-shadow: inset 0 0 0 1px rgb(111 227 234 / 0.35), 0 0 34px rgb(111 227 234 / 0.14); animation: source-in 600ms 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .room-source > p:first-child { color: #8fdfe4; }
+  .room-source a, .report a:not(footer a) { text-decoration: underline; text-underline-offset: 0.2em; }
+  .room-source a { @apply block font-semibold; overflow-wrap: anywhere; }
+  .room-source > p:last-child:not(:first-child) { @apply mt-1 line-clamp-2; color: #c6cfc9; }
+  .room-missing { @apply absolute left-4 top-[5.2rem] max-w-72 md:left-8; color: #c6cfc9; }
+  .room-reconnect { @apply absolute inset-x-0 top-20 text-center; }
+  .room-stopped { @apply absolute inset-0 mx-auto grid max-w-2xl content-center justify-items-center gap-6 px-6 text-center text-xl; text-shadow: 0 1px 14px #000; }
+  .room-controls { @apply absolute inset-x-0 bottom-5 flex flex-wrap justify-center gap-3 px-3; }
+
+  @media (max-width: 47.99rem) {
+    .room-top { @apply flex-nowrap; }
+    .room-top > div { @apply flex-nowrap gap-1; }
+    .room-top a, .room-top button { @apply px-2.5 text-[0.9rem]; white-space: nowrap; }
+    .room-top > div { @apply gap-1; }
+    .room-controls { @apply flex-nowrap; }
+    .room-controls button { @apply px-3.5; white-space: nowrap; }
+    .room-source { @apply right-3 top-18; }
+    .room-missing { @apply left-3 top-18; }
+  }
+  /* A phone on its side: everything slimmer, the picture keeps the middle. */
+  @media (max-height: 30rem) {
+    .room-speech { @apply bottom-[4.4rem]; }
+    .room-name { @apply mb-0; }
+    .room-line { font-size: 1.05rem; }
+    .room-controls { @apply bottom-2; }
+    .room-source { @apply top-16; }
+    .room-card { @apply bottom-[22%]; }
+    .room-card h2 { font-size: 3.2rem; }
+  }
+
+  /* The report. Pros are lit from the left, cons from the right. */
+  .report { @apply absolute inset-0 overflow-y-auto px-5 pb-10 pt-20 md:px-10; background: linear-gradient(rgb(6 9 9 / 0.42), rgb(6 9 9 / 0.8) 40%); animation: report-in 1100ms 2700ms both; }
+  /* First the decision alone, over the lit room; then the reasons. */
+  .report-flash { @apply pointer-events-none absolute inset-0 grid place-items-center px-6 text-center font-bold; font-size: clamp(3.4rem, 1rem + 11vw, 11rem); line-height: 0.9; letter-spacing: -0.05em; color: #ffdfa6; text-shadow: 0 0 70px rgb(255 200 120 / 0.45), 0 4px 40px #000; animation: report-flash 2.5s 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .report-flash[data-decision="go"] { color: var(--for); } .report-flash[data-decision="no_go"] { color: var(--against); }
+  @keyframes report-flash { 0% { opacity: 0; transform: scale(1.5); filter: blur(26px); } 28%, 76% { opacity: 1; transform: none; filter: blur(0); } 100% { opacity: 0; transform: scale(0.94); filter: blur(10px); } }
+  .report > * { @apply mx-auto max-w-6xl; }
+  .report header { @apply mb-8 grid items-end gap-x-10 gap-y-3 md:grid-cols-[auto_1fr_auto]; }
+  .report header h2 { @apply font-bold; font-size: clamp(2.8rem, 1.5rem + 5vw, 5.6rem); line-height: 0.92; letter-spacing: -0.04em; color: #ffdfa6; }
+  .report header[data-decision="go"] h2 { color: var(--for); }
+  .report header[data-decision="no_go"] h2 { color: var(--against); }
+  .report header > p { @apply max-w-[52ch]; font-family: var(--font-serif); font-size: 1.2rem; line-height: 1.45; }
+  .report-sure { @apply grid min-w-40 gap-2 font-semibold; font-variant-numeric: tabular-nums; }
+  .report-sure > div { @apply h-2 overflow-hidden rounded-full; background: rgb(255 255 255 / 0.18); }
+  .report-sure > div > div { @apply h-full origin-left; background: currentColor; animation: report-fill 1.4s 3.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .report h3 { @apply mb-3 text-xl font-bold; }
+  .report-sides { @apply grid gap-x-10 gap-y-6 md:grid-cols-2; }
+  .report-sides ul { @apply grid gap-4; }
+  .report-sides li { @apply flex gap-3; animation: from-left 700ms calc(3300ms + var(--i) * 260ms) cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .report-cons li { animation-name: from-right; }
+  .report-pros h3 { color: var(--for); } .report-cons h3 { color: var(--against); }
+  .report-sides img { @apply size-11 shrink-0 rounded-full; box-shadow: 0 0 0 2px var(--accent); }
+  .report-sides li p { @apply text-lg; line-height: 1.35; }
+  .report small { @apply text-[0.95rem]; color: #bcc5bf; }
+  .report-next { @apply mt-8 grid gap-x-10 gap-y-6 rounded-lg p-6 md:grid-cols-2 md:p-7; background: #ffdfa6; color: #17130a; --focus: #17130a; }
+  .report-next ol { @apply grid list-decimal gap-2 pl-5 text-lg; line-height: 1.35; }
+  .report-next p { @apply text-lg; line-height: 1.4; }
+  .report-why { @apply mt-8 grid gap-x-10 gap-y-6 md:grid-cols-2; color: #dfe4de; }
+  .report-why ul { @apply grid list-disc gap-2 pl-5; }
+  .report footer { @apply mt-9 flex flex-wrap gap-3; }
+
+  @keyframes room-ready { 50% { box-shadow: 0 0 0 5px rgb(255 223 166 / 0.28); } }
+  @keyframes room-spin { to { rotate: 360deg; } }
+  @keyframes room-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  @keyframes card-name { from { opacity: 0; transform: translateX(-42px); filter: blur(10px); } }
+  @keyframes source-in { from { opacity: 0; transform: translateX(28px); filter: blur(6px); } }
+  @keyframes report-in { from { opacity: 0; } }
+  @keyframes report-fill { from { transform: scaleX(0); } }
+  @keyframes from-left { from { opacity: 0; transform: translateX(-46px); filter: blur(6px); } }
+  @keyframes from-right { from { opacity: 0; transform: translateX(46px); filter: blur(6px); } }
+  @keyframes room-title { 0% { opacity: 0; letter-spacing: 0.2em; filter: blur(12px); } 25%, 75% { opacity: 1; letter-spacing: 0; filter: blur(0); } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .room *, .room::before, .room::after { animation: none !important; transition: none !important; } .report-flash { display: none; } }
 }

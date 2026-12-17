@@ -4,6 +4,7 @@ POST /api/debates          -> 202 {id, status}; the debate runs in the backgroun
 GET  /api/debates/{id}     -> full state (public: shareable link)
 GET  /api/debates?ids=a,b  -> states for a client-held list of ids (no accounts in the MVP)
 POST /api/debates/{id}/resume -> 202; continues a debate that ran out of model quota
+GET  /api/debates/{id}/speech/{round}/{index} -> voice and mouth shapes of one scene line
 GET  /api/debates/{id}/stream -> SSE progress; replays history, then live, ends with `done`
 """
 
@@ -65,6 +66,9 @@ def serialize(d: Debate) -> dict[str, Any]:
         "status": d.status,
         "selected_agents": d.selected_agents,
         "verdict": d.verdict,
+        "decision": d.decision,
+        "first_test": d.first_test,
+        "scenes": d.scenes or [],
         "verdict_confidence": d.verdict_confidence,
         "dissent_summary": d.dissent_summary,
         "verdict_points": d.verdict_points,
@@ -168,6 +172,21 @@ def create_api(
             if d:
                 out.append(serialize(d))
         return sorted(out, key=lambda x: x["created_at"], reverse=True)
+
+    @app.get("/api/debates/{debate_id}/speech/{round_}/{index}")
+    async def speech(debate_id: uuid.UUID, round_: int, index: int) -> JSONResponse:
+        """The recorded voice of one scene line, with mouth shapes. Only saved lines can be
+        spoken, so this cannot be used to synthesize arbitrary text."""
+        d = await _get(debate_id)
+        lines: list[dict[str, Any]] = next(
+            (s["lines"] for s in d.scenes or [] if s["round"] == round_), []
+        )
+        if not 0 <= index < len(lines):
+            raise HTTPException(404, "no such line")
+        spoken = await runner.voice.speak(lines[index]) if runner.voice else None
+        if spoken is None:
+            raise HTTPException(503, "voices are not available")
+        return JSONResponse(spoken, headers={"Cache-Control": "private, max-age=86400"})
 
     @app.get("/api/debates/{debate_id}/stream")
     async def stream(debate_id: uuid.UUID) -> StreamingResponse:

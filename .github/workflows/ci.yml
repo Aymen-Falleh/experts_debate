@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --python 3.12
-      - run: uv run mypy shared/src services/agent/src services/moderator/src services/mcp_link_reader/src services/mcp_websearch/src
+      - run: uv run mypy shared/src services/agent/src services/moderator/src services/mcp_link_reader/src services/mcp_websearch/src services/voice/src
       - run: uv run pytest -q --cov --cov-report=term-missing
   frontend:
     runs-on: ubuntu-latest
@@ -45,6 +45,7 @@ jobs:
           - {name: moderator, file: services/moderator/Dockerfile, context: ., args: ""}
           - {name: mcp-link-reader, file: services/mcp/Dockerfile, context: ., args: "PKG=mcp_link_reader\nDIST=experts-mcp-link-reader"}
           - {name: mcp-websearch, file: services/mcp/Dockerfile, context: ., args: "PKG=mcp_websearch\nDIST=experts-mcp-websearch"}
+          - {name: voice, file: services/voice/Dockerfile, context: ., args: ""}
           - {name: frontend, file: frontend/Dockerfile, context: frontend, args: ""}
     steps:
       - uses: actions/checkout@v4

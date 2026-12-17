@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "public/**", // third-party decoder
+    "scripts/cast/**", // run by hand, with its own packages
   ]),
 ]);
 

@@ -32,7 +32,7 @@ async def test_happy_path_two_rounds_over_real_a2a(repo, make_gateway, urls) -> 
     # round 2 really received the other agents' round-1 positions as context
     assert "rebuttal" in m[(2, "engineer")].content and "ctx=True" in m[(2, "engineer")].content
     assert d.verdict == "Build it"
-    assert d.verdict_confidence == 0.8
+    assert d.verdict_confidence == 0.6  # the stub says 0.8, but no reason has a source
 
 
 async def test_agent_down_mid_debate_is_recorded_and_lowers_confidence(
@@ -55,7 +55,7 @@ async def test_agent_down_mid_debate_is_recorded_and_lowers_confidence(
     assert m[(1, "engineer")].availability == "unavailable"
     assert m[(2, "engineer")].availability == "unavailable"  # retried in round 2, still down
     assert m[(1, "product")].availability == "ok"
-    assert d.verdict_confidence == 0.4  # 0.8 * 1/2
+    assert d.verdict_confidence == 0.3  # 0.6 * 1/2
     assert "engineer" in llm.synth_prompt and "UNAVAILABLE" in llm.synth_prompt
 
 
@@ -196,11 +196,44 @@ async def test_debate_without_any_answer_fails_instead_of_inventing_a_verdict(
 
 async def test_verdict_prompt_shows_each_stance(repo, make_gateway, urls) -> None:
     _, llm = await run(repo, make_gateway(), urls)
-    assert "[round 1] engineer: [support]" in llm.synth_prompt
+    assert "[round 1] Leo (engineer): [support]" in llm.synth_prompt
 
 
 async def test_verdict_points_are_saved_and_must_credit_someone_who_spoke(
     repo, make_gateway, urls
 ) -> None:
     d, _ = await run(repo, make_gateway(), urls)  # the panel is product and engineer
-    assert d.verdict_points == [{"side": "pro", "text": "Clear demand", "expert": "product"}]
+    assert [(p["text"], p["expert"]) for p in d.verdict_points] == [("Clear demand", "product")]
+    assert d.decision == "go" and d.first_test == "Ask ten owners"
+
+
+async def test_each_round_is_staged_and_the_moderator_speaks_the_verdict(
+    repo, make_gateway, urls
+) -> None:
+    d, llm = await run(repo, make_gateway(), urls)
+    assert [(s["round"], len(s["lines"])) for s in d.scenes] == [(1, 3), (2, 3), (3, 2)]
+    assert d.scenes[2]["lines"][1]["text"] == "Build it"
+    assert "So, Daniel?" not in llm.scene_prompts[0] and "So, Daniel?" in llm.scene_prompts[1]
+
+
+async def test_a_failed_scene_plays_the_original_answers(repo, make_gateway, urls) -> None:
+    class NoScene(StubLLM):
+        def scene(self, pv):
+            raise RuntimeError("model wrote prose")
+
+    d, _ = await run(repo, make_gateway(), urls, llm=NoScene())
+    assert d.status == "completed"
+    spoken = {line["speaker"] for line in d.scenes[0]["lines"]}
+    assert spoken == {"moderator", "product", "engineer"}
+
+
+def test_the_verdict_does_not_repeat_the_decision() -> None:
+    from app.graph import REPEATED_DECISION
+
+    for text in (
+        "Margins are too thin. Do not build this app.",
+        "Margins are too thin. Cancel this concept.",
+    ):
+        assert REPEATED_DECISION.sub("", text) == "Margins are too thin."
+    kept = "Do not sell to schools; sell to parents."
+    assert REPEATED_DECISION.sub("", kept) == kept

@@ -16,6 +16,7 @@ from app.events import EventBus
 from app.graph import Deps
 from app.repo import DebateRepo
 from app.runner import DebateRunner
+from app.voice import VoiceClient
 from experts_shared.llm import get_chat_model
 from experts_shared.logging import configure_logging
 from experts_shared.settings import get_settings
@@ -38,7 +39,7 @@ def app_from_env() -> FastAPI:
         agent_timeout=s.agent_call_timeout_seconds,
     )
     bus = EventBus()
-    runner = DebateRunner(deps, bus=bus)
+    runner = DebateRunner(deps, bus=bus, voice=VoiceClient(s.voice_url, s.internal_shared_secret))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

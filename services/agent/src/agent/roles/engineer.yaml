@@ -1,6 +1,7 @@
 id: engineer
 display_name: Engineer
 focus: Judge technical feasibility, build complexity and architecture risk. Name the hardest technical problem.
+research: the components, APIs or services needed and what they cost; known technical problems or limits; laws, standards or certifications that apply
 skill:
   id: technical-feasibility
   name: Technical Feasibility

@@ -24,7 +24,9 @@ class Broken(GenericFakeChatModel):
 def _install(monkeypatch, primary, secondary):
     built = iter([primary, secondary, primary, secondary])
     monkeypatch.setattr(llm, "_build", lambda *a, **k: next(built))
+    monkeypatch.setenv("GROQ_API_KEY", "key")
     monkeypatch.setenv("GROQ_API_KEY_FALLBACK", "fallback-key")
+    monkeypatch.setenv("LLM_GEMINI_MODEL", "")
     monkeypatch.setenv("LLM_FALLBACK_MODEL", "")
     settings.get_settings.cache_clear()
 
@@ -49,6 +51,7 @@ def test_no_fallback_key_returns_plain_model(monkeypatch) -> None:
     monkeypatch.setattr(llm, "_build", lambda *a, **k: GenericFakeChatModel(messages=iter([])))
     monkeypatch.setenv("GROQ_API_KEY_FALLBACK", "")
     monkeypatch.setenv("LLM_FALLBACK_MODEL", "")
+    monkeypatch.setenv("LLM_GEMINI_MODEL", "")
     settings.get_settings.cache_clear()
     assert not hasattr(llm.get_chat_model(), "fallbacks")
 
@@ -66,6 +69,7 @@ def test_failover_order_is_keys_then_smaller_model_then_waiting(monkeypatch) -> 
         "GROQ_API_KEY_FALLBACK": "k2",
         "LLM_AGENT_MODEL": "big",
         "LLM_FALLBACK_MODEL": "small",
+        "LLM_GEMINI_MODEL": "",
         "LLM_MAX_RETRIES": "4",
     }.items():
         monkeypatch.setenv(k, v)
@@ -81,7 +85,7 @@ def test_failover_order_is_keys_then_smaller_model_then_waiting(monkeypatch) -> 
     ]
 
 
-def test_gemini_is_the_last_resort_after_waiting_for_groq(monkeypatch) -> None:
+def test_gemini_comes_after_the_main_model_and_before_the_weaker_one(monkeypatch) -> None:
     built = []
 
     def record(model, key, *rest):
@@ -96,12 +100,13 @@ def test_gemini_is_the_last_resort_after_waiting_for_groq(monkeypatch) -> None:
         "LLM_AGENT_MODEL": "big",
         "LLM_FALLBACK_MODEL": "small",
         "GEMINI_API_KEY": "g",
+        "GEMINI_API_KEY_FALLBACK": "g2",
         "LLM_GEMINI_MODEL": "gem",
     }.items():
         monkeypatch.setenv(k, v)
     settings.get_settings.cache_clear()
     llm.get_chat_model(agent=True)
-    assert built == [("big", "k1"), ("small", "k1"), ("big", "k1"), ("gem", "g")]
+    assert built == [("big", "k1"), ("gem", "g"), ("gem", "g2"), ("small", "k1"), ("big", "k1")]
 
     built.clear()
     monkeypatch.setenv("LLM_GEMINI_MODEL", "")  # switched off
@@ -118,3 +123,15 @@ def test_recorder_names_the_model_that_answered(monkeypatch) -> None:
     recorder = llm.ModelRecorder()
     llm.get_chat_model().invoke("hi", {"callbacks": [recorder]})
     assert recorder.model == "gemini-x"
+
+
+def test_an_overloaded_provider_is_skipped(monkeypatch) -> None:
+    from langchain_core.exceptions import ModelAPIError
+
+    class Overloaded(GenericFakeChatModel):
+        def _generate(self, *a, **k):
+            raise ModelAPIError("503")
+
+    ok = GenericFakeChatModel(messages=iter([AIMessage(content="next")]))
+    _install(monkeypatch, Overloaded(messages=iter([])), ok)
+    assert llm.get_chat_model().invoke("hi").content == "next"

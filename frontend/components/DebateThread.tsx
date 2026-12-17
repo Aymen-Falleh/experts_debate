@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
-import { roleLabel } from "@/lib/roles";
+import { castName, roleLabel } from "@/lib/roles";
 import type { DebateView } from "@/lib/types";
 import { messageOf, stageOf, stanceBefore, STANCE_WORD, TOTAL_ROUNDS } from "@/lib/view";
 import { RoleMark } from "./icons";
@@ -69,7 +70,7 @@ function Cast({ view, follow, onFollow }: { view: DebateView; follow: string | n
                 <li key={a}>
                   <button type="button" aria-pressed={follow === a} onClick={() => onFollow(follow === a ? null : a)}>
                     <RoleMark agent={a} />
-                    <span className="cast-name">{roleLabel(a)}</span>
+                    <span className="cast-name">{castName(a)}, {roleLabel(a)}</span>
                     <span className="leader" aria-hidden="true" />
                     <span className="cast-track">{stancePath(view, a, live)}</span>
                   </button>
@@ -114,6 +115,7 @@ export function DebateThread({ view, onRetry, retrying, retryError, reconnecting
   return (
     <div className="script">
       <header>
+        <Link className="link" href={`/debate/${view.id}`}>Watch it in the war room</Link>
         <h1 className={long ? "title title-long" : "title"}>
           {long && !expanded ? `${view.idea.slice(0, LONG_IDEA).trimEnd()}…` : view.idea}
         </h1>

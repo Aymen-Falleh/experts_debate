@@ -6,11 +6,12 @@ from a2a.client import ClientConfig, create_client
 from a2a.helpers import new_text_message
 from a2a.types import Role as A2ARole
 from a2a.types import SendMessageRequest
+from agent.executor import SOURCE_NUMBER
 from agent.main import create_app
 from agent.roles import available_roles, load_role
 from langchain_core.runnables import RunnableLambda
 
-from experts_shared.schemas import Position
+from experts_shared.schemas import Position, Reason
 
 SECRET = "test-secret"
 BASE = "http://agent.test"
@@ -22,7 +23,10 @@ def fake_chain_factory(rebuttal: bool):
         return Position(
             stance="mixed",
             summary=f"{inputs['role']} {tag}: {inputs['idea'][:20]} | ctx={bool(inputs['context'])}",
-            reasons=["r1"],
+            reasons=[
+                Reason(text="Rover charges per booking", source=1),
+                Reason(text="People love dogs", source=1),
+            ],
             confidence=0.6,
         )
 
@@ -74,6 +78,9 @@ async def test_a2a_round_trip(prior, expected) -> None:
     assert expected in str(texts[-1])
 
 
+ROVER = {"url": "https://rover.test", "title": "Rover", "text": "Rover charges 15% per booking"}
+
+
 class FakeGrounder:
     def __init__(self, fail: bool = False) -> None:
         self.calls = 0
@@ -81,7 +88,7 @@ class FakeGrounder:
 
     async def gather(self, *, role, idea, links, debate_id):
         self.calls += 1
-        return "Competitor Rover charges 15%", [{"tool": "search", "summary": "rover"}]
+        return [{"tool": "search", "summary": "rover", "sources": [ROVER]}]
 
 
 async def _ask(app, payload) -> dict:
@@ -113,7 +120,15 @@ async def test_round1_uses_grounding_and_reports_it() -> None:
     )
     assert g.calls == 1
     assert out["grounding_used"][0]["tool"] == "search"
-    assert "ctx=True" in out["summary"]  # research notes reached the prompt context
+    assert "ctx=True" in out["summary"]  # the sources reached the prompt
+    # A supported claim links to its source; an unrelated one does not.
+    assert [r["source"] for r in out["reasons"]] == [ROVER, None]
+
+
+async def test_rebuttal_may_cite_what_the_others_found() -> None:
+    app = create_app(load_role("sales"), BASE, fake_chain_factory, secret=SECRET)
+    payload = {"debate_id": "d", "idea": "x", "prior_positions": {"a": "b"}, "evidence": [ROVER]}
+    assert (await _ask(app, payload))["reasons"][0]["source"] == ROVER
 
 
 async def test_rebuttal_skips_grounding() -> None:
@@ -131,7 +146,7 @@ class SlowGrounder:
         import asyncio
 
         await asyncio.sleep(5)
-        return "never", []
+        return []
 
 
 async def test_research_over_budget_still_answers(monkeypatch) -> None:
@@ -159,3 +174,30 @@ async def test_out_of_quota_is_reported_to_the_moderator_not_raised() -> None:
 
     app = create_app(load_role("sales"), BASE, chain_factory=no_quota, secret=SECRET)
     assert await _ask(app, {"debate_id": "d", "idea": "x"}) == {"agent": "sales", "error": "quota"}
+
+
+async def test_made_up_statistics_get_one_retry_and_are_then_cut() -> None:
+    asked = []
+
+    def stubborn(_rebuttal: bool):
+        def _run(inputs: dict) -> Position:
+            asked.append(inputs["context"])
+            return Position(
+                stance="oppose",
+                summary="Owners will not pay. Surveys show 73% refuse.",
+                reasons=[Reason(text="73% refuse to pay"), Reason(text="Rivals are free")],
+                confidence=0.6,
+            )
+
+        return RunnableLambda(_run)
+
+    app = create_app(load_role("sales"), BASE, chain_factory=stubborn, secret=SECRET)
+    out = await _ask(app, {"debate_id": "d", "idea": "x"})
+    assert len(asked) == 2 and "73" in asked[1]
+    assert out["summary"] == "Owners will not pay."
+    assert [r["text"] for r in out["reasons"]] == ["Rivals are free"]
+
+
+def test_source_numbers_are_not_left_in_the_text() -> None:
+    text = "Grows 9% (source\u202f2), like kits (about $25, source 5) and others [3]."
+    assert SOURCE_NUMBER.sub("", text) == "Grows 9%, like kits (about $25) and others."

@@ -47,4 +47,6 @@ export const listDebates = async (ids: string[]) =>
     ? j<ApiDebate[]>(await request(`${API_URL}/api/debates?ids=${ids.join(",")}`, { cache: "no-store" }))
     : [];
 
+export const speechUrl = (id: string, round: number, index: number) => `${API_URL}/api/debates/${id}/speech/${round}/${index}`;
+
 export const streamUrl = (id: string) => `${API_URL}/api/debates/${id}/stream`;

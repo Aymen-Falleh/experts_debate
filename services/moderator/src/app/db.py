@@ -28,6 +28,9 @@ class Debate(Base):
         String(16), default="queued"
     )  # queued|running|paused|completed|failed
     verdict: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decision: Mapped[str | None] = mapped_column(String(16), nullable=True)  # see Verdict
+    first_test: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scenes: Mapped[list | None] = mapped_column(JSON, nullable=True)  # [{"round", "lines"}]
     verdict_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     dissent_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     verdict_points: Mapped[list | None] = mapped_column(JSON, nullable=True)

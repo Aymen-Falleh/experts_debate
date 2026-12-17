@@ -46,6 +46,9 @@ def compute_scores(
         r1 = [r for r in ok if r["round"] == 1]
         if r1:
             scores["grounded_ratio"] = sum(bool(r.get("grounding_used")) for r in r1) / len(r1)
+        reasons = [x for r in ok for x in r["position"].get("reasons", []) if isinstance(x, dict)]
+        if reasons:
+            scores["cited_ratio"] = sum(bool(x.get("source")) for x in reasons) / len(reasons)
         before, after = _stances(ok, 1), _stances(ok, 2)
         both = before.keys() & after.keys()
         if both:

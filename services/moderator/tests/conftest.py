@@ -8,19 +8,26 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.a2a_client import A2AGateway
 from app.db import Base
 from app.repo import DebateRepo
-from experts_shared.schemas import Position, Selection, Verdict, VerdictPoint
+from experts_shared.schemas import Line, Position, Reason, Scene, Selection, Verdict, VerdictPoint
 
 SECRET = "test-secret"
 NAMES = ["marketing", "sales", "product", "teamlead", "engineer"]
 
 
 class StubLLM:
-    """Stands in for the chat model in selection + synthesis."""
+    """Stands in for the chat model in selection, scenes and synthesis."""
+
+    def scene(self, pv):
+        self.scene_prompts.append(pv.to_string())
+        a, b = self.selected[:2]
+        said = [("moderator", a, "So, Daniel?"), (a, b, "Yes."), (b, a, "Really?")]
+        return Scene(lines=[Line(speaker=s, to=t, mood="calm", text=x) for s, t, x in said])
 
     def __init__(self, selected: list[str] | None = None, fail_selection: bool = False) -> None:
         self.selected = selected or ["product", "engineer"]
         self.fail_selection = fail_selection
         self.synth_prompt = ""
+        self.scene_prompts: list[str] = []
 
     def with_structured_output(self, schema, **_kwargs):
         if schema is Selection:
@@ -32,10 +39,15 @@ class StubLLM:
 
             return RunnableLambda(sel)
 
+        if schema is Scene:
+            return RunnableLambda(self.scene)
+
         def synth(pv):
             self.synth_prompt = pv.to_string()
             return Verdict(
+                decision="go",
                 verdict="Build it",
+                first_test="Ask ten owners",
                 confidence=0.8,
                 dissent_summary="none",
                 points=[
@@ -52,7 +64,7 @@ def fake_chain_factory(rebuttal: bool):
         lambda i: Position(
             stance="support",
             summary=f"{i['role']} {'rebuttal' if rebuttal else 'position'}; ctx={bool(i['context'])}",
-            reasons=["r"],
+            reasons=[Reason(text="r")],
             confidence=0.7,
         )
     )

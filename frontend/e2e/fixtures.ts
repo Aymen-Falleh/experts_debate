@@ -8,7 +8,8 @@ export const test = base.extend<{ allowedErrors: RegExp[] }>({
     async ({ page }, use) => {
       const allowed: RegExp[] = [];
       const errors: string[] = [];
-      page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      // Graphics errors are only warnings to the browser, but they can freeze the picture.
+      page.on("console", (m) => (m.type() === "error" || m.text().includes("GL_INVALID")) && errors.push(m.text()));
       page.on("pageerror", (e) => errors.push(String(e)));
       await use(allowed);
       expect(errors.filter((e) => !allowed.some((a) => a.test(e)))).toEqual([]);
@@ -19,7 +20,7 @@ export const test = base.extend<{ allowedErrors: RegExp[] }>({
 });
 
 async function expectStyled(page: Page) {
-  const link = page.locator("a.btn").first(); // in the DOM at every width
+  const link = page.locator("a.btn, .room-next, .room-top a").first(); // in the DOM at every width
   const background = await link.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(background, "stylesheet is missing").not.toBe("rgba(0, 0, 0, 0)");
 }

@@ -34,6 +34,11 @@ class DebateRepo:
             d.status = status
             d.error = error
 
+    async def save_scenes(self, debate_id: uuid.UUID, scenes: list[dict[str, Any]]) -> None:
+        """Saved as soon as they exist: a line can only be heard once it can be looked up."""
+        async with self.sessions() as s, s.begin():
+            (await _require(s, debate_id)).scenes = list(scenes)
+
     async def save_result(
         self,
         debate_id: uuid.UUID,
@@ -41,12 +46,16 @@ class DebateRepo:
         selected: list[str],
         results: list[dict[str, Any]],
         verdict: dict[str, Any],
+        scenes: list[dict[str, Any]],
     ) -> None:
         """Persist everything in one transaction so a debate is never half-written."""
         async with self.sessions() as s, s.begin():
             d = await _require(s, debate_id)
             d.selected_agents = selected
             d.verdict = verdict["verdict"]
+            d.decision = verdict.get("decision")
+            d.first_test = verdict.get("first_test")
+            d.scenes = scenes
             d.verdict_confidence = verdict["confidence"]
             d.dissent_summary = verdict["dissent_summary"]
             d.verdict_points = verdict.get("points")
@@ -55,12 +64,18 @@ class DebateRepo:
             await self._write_rounds(s, debate_id, results)
 
     async def save_progress(
-        self, debate_id: uuid.UUID, *, selected: list[str], results: list[dict[str, Any]]
+        self,
+        debate_id: uuid.UUID,
+        *,
+        selected: list[str],
+        results: list[dict[str, Any]],
+        scenes: list[dict[str, Any]],
     ) -> None:
         """What an unfinished debate has so far, so its page is not empty."""
         async with self.sessions() as s, s.begin():
             d = await _require(s, debate_id)
             d.selected_agents = selected
+            d.scenes = scenes
             await self._write_rounds(s, debate_id, results)
 
     @staticmethod

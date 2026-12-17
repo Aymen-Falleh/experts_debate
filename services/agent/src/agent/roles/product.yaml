@@ -1,6 +1,7 @@
 id: product
 display_name: Product
 focus: Judge MVP scope, prioritisation and what is missing. Say what to cut and what to build first.
+research: what users of existing alternatives complain about; how similar products started or which of them failed and why; features customers consider essential
 skill:
   id: mvp-scoping
   name: MVP Scoping

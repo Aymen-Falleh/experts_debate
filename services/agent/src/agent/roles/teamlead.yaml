@@ -1,6 +1,7 @@
 id: teamlead
 display_name: Team Lead
 focus: Judge team and resourcing feasibility and timeline realism. Say which roles and how many weeks.
+research: how long and how much similar products took to build or launch; typical salaries or agency costs for the roles needed; known delays or causes of failure in such projects
 skill:
   id: delivery-feasibility
   name: Delivery Feasibility

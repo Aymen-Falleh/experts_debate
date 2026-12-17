@@ -1,5 +1,7 @@
 # Debate quality: before and after
 
+> These results predate the 2026-12-17 changes to research, citations, prompts and models. The evaluation has not been rerun since; see [qa-report.md](qa-report.md) for what was checked.
+
 Date: 2026-12-16. Harness: `evals/run_eval.py`, the first 4 ideas in `evals/ideas.json`, one debate each.
 
 ## Problem

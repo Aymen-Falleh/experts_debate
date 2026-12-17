@@ -32,6 +32,7 @@ async function mockApi(page: Page, states: ApiDebate[], events: object[] = []) {
       const body = events.map((e) => `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
       return route.fulfill({ headers: cors, contentType: "text/event-stream", body });
     }
+    if (url.pathname.includes("/speech/")) return route.fulfill({ status: 503, headers: cors, json: { detail: "voices are not available" } });
     if (url.pathname.endsWith(ID)) {
       return route.fulfill({ headers: cors, json: states[Math.min(i++, states.length - 1)] });
     }
@@ -42,28 +43,135 @@ async function mockApi(page: Page, states: ApiDebate[], events: object[] = []) {
   });
 }
 
-test("submits an idea, streams the debate and shows the verdict", async ({ page }) => {
-  await mockApi(page, [debate(), completed], [
+const SOURCE = { url: "https://prices.example.com/walks", title: "What dog walking costs", text: "15 euros a walk" };
+const line = (speaker: string, text: string, over = {}) => ({ speaker, to: "all", mood: "calm" as const, text, source: null, ...over });
+const staged: ApiDebate = {
+  ...completed, decision: "go_with_changes", first_test: "Ask ten owners to prepay",
+  verdict_points: [
+    { side: "pro", text: "Owners already pay for walks", expert: "sales", source: SOURCE },
+    { side: "con", text: "GPS drains batteries", expert: "engineer", source: null },
+    { side: "fix", text: "Start without tracking", expert: "engineer", source: null },
+  ],
+  scenes: [
+    { round: 1, lines: [line("moderator", "Who pays for this?"), line("sales", "Owners do, fifteen euros a walk.", { to: "engineer", source: SOURCE })] },
+    { round: 2, lines: [line("engineer", "Not once the battery dies.", { to: "sales", mood: "firm" })] },
+    { round: 3, lines: [line("moderator", "My decision: go, but change it first.")] },
+  ],
+};
+
+const next = (page: Page) => page.keyboard.press("ArrowRight");
+const spoken = (page: Page) => page.locator(".room-speech [role=status]");
+
+test("an idea opens the room, and the story plays to the report one press at a time", async ({ page, allowedErrors }) => {
+  allowedErrors.push(/status of 503/); // no voices here: the lines play with subtitles
+  await mockApi(page, [debate(), staged], [
     { type: "status", status: "running" },
     { type: "node", node: "select_agents", selected: ["sales", "engineer"] },
-    { type: "node", node: "call_agent", agent: "sales", round: 1, availability: "ok", summary: "Walkers will pay" },
     { type: "done", status: "completed", error: null },
   ]);
   await submitIdea(page, IDEA);
   await expect(page).toHaveURL(new RegExp(`/debate/${ID}$`));
-  const verdict = page.getByRole("region", { name: "Final verdict" });
-  await expect(verdict).toContainText("Build a small pilot");
-  await expect(verdict).toContainText("72%");
-  await expect(verdict).toContainText("GPS battery drain");
-  await expect(page.getByRole("article")).toHaveCount(4);
+  await page.getByRole("button", { name: "Enter the war room" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Meet the panel" }).click();
+  await expect(page.getByRole("heading", { name: "Vera" })).toBeVisible();
+  await page.getByRole("button", { name: "Start the debate" }).click();
+  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
+  await expect(spoken(page)).toHaveText("Vera: Who pays for this?", { timeout: 15_000 }); // the title moves on by itself
+  await next(page);
+  await expect(spoken(page)).toHaveText("Marcus: Owners do, fifteen euros a walk.");
+  await expect(page.getByRole("complementary", { name: "Source" }).getByRole("link")).toHaveAttribute("href", SOURCE.url);
+  await page.keyboard.press("ArrowLeft");
+  await expect(spoken(page)).toHaveText("Vera: Who pays for this?");
+  await next(page); await next(page); await next(page);
+  await expect(spoken(page)).toHaveText("Leo: Not once the battery dies.", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Next: Vera" }).click();
+  await page.getByRole("button", { name: "See the report" }).click();
+  const report = page.getByRole("region", { name: "Go, with changes" });
+  await expect(report).toContainText("Build a small pilot");
+  await expect(report).toContainText("Owners already pay for walks");
+  await expect(report).toContainText("Start without tracking");
+  await expect(report).toContainText("Ask ten owners to prepay");
+  await expect(report.getByRole("link", { name: "prices.example.com" })).toHaveAttribute("href", SOURCE.url);
+});
+
+test("auto-play needs no presses, and the verdict can be reached at once", async ({ page, allowedErrors }) => {
+  test.setTimeout(90_000);
+  allowedErrors.push(/status of 503/);
+  await mockApi(page, [staged]);
+  await page.goto(`/debate/${ID}`);
+  await page.getByRole("button", { name: "Enter the war room" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Auto-play off" }).click();
+  await expect(spoken(page)).toContainText("Owners do", { timeout: 45_000 });
+  await page.getByRole("button", { name: "Skip to the verdict" }).click();
+  await expect(page.getByRole("region", { name: "Go, with changes" })).toBeVisible();
+});
+
+test("changing the picture quality mid-scene never breaks the picture", async ({ page, allowedErrors }) => {
+  allowedErrors.push(/status of 503/);
+  await mockApi(page, [staged]);
+  await page.goto(`/debate/${ID}?quality=2`); // a pinned level also exposes the switch
+  await page.getByRole("button", { name: "Enter the war room" }).click({ timeout: 60_000 });
+  for (const level of [3, 4, 2, 0, 3]) {
+    await page.evaluate((n) => (window as unknown as { setTier: (n: number) => void }).setTier(n), level);
+    await page.waitForTimeout(900); // the fixture fails on any graphics error
+  }
+});
+
+test("a debate from before scenes existed still plays its written answers", async ({ page }) => {
+  await mockApi(page, [completed]);
+  await page.goto(`/debate/${ID}`);
+  await page.getByRole("button", { name: "Enter the war room" }).click({ timeout: 60_000 });
+  await next(page); await next(page);
+  await expect(spoken(page)).toHaveText("Marcus: Walkers will pay", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Skip to the verdict" }).click();
+  await expect(page.getByRole("region", { name: "The verdict" })).toContainText("Build a small pilot");
+});
+
+test("the transcript is one click away before entering and from the report", async ({ page }) => {
+  await mockApi(page, [completed]);
+  await page.goto(`/debate/${ID}`);
+  await page.getByRole("link", { name: "Transcript", exact: true }).click({ timeout: 10_000 });
+  await expect(page.getByRole("region", { name: /Final verdict/ })).toBeVisible();
+  await page.getByRole("link", { name: "Watch it in the war room" }).click();
+  await page.getByRole("button", { name: "Enter the war room" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Skip to the verdict" }).click();
+  await page.getByRole("link", { name: "Transcript", exact: true }).click();
+  await expect(page).toHaveURL(/\/transcript$/);
+});
+
+test("without 3D support the transcript opens instead", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type.startsWith("webgl") ? null : (real as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof real;
+  });
+  await mockApi(page, [completed]);
+  await page.goto(`/debate/${ID}`);
+  await expect(page).toHaveURL(/\/transcript$/);
+  await expect(page.getByRole("region", { name: /Final verdict/ })).toBeVisible();
+});
+
+test("the room fits a phone and respects reduced motion", async ({ page, allowedErrors }) => {
+  allowedErrors.push(/status of 503/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApi(page, [staged]);
+  await page.goto(`/debate/${ID}`);
+  await page.getByRole("button", { name: "Enter the war room" }).click({ timeout: 60_000 });
+  await next(page); await next(page);
+  await expect(spoken(page)).toContainText("Who pays", { timeout: 15_000 });
+  const words = (await page.locator(".room-line").boundingBox())!, controls = (await page.locator(".room-controls").boundingBox())!;
+  expect(words.y + words.height).toBeLessThanOrEqual(controls.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("a shared link opens a finished debate and survives a reload", async ({ page }) => {
   await mockApi(page, [completed]);
-  await page.goto(`/debate/${ID}`);
-  await expect(page.getByRole("region", { name: "Final verdict" })).toBeVisible();
+  await page.goto(`/debate/${ID}/transcript`);
+  await expect(page.getByRole("region", { name: /Final verdict/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("region", { name: "Final verdict" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Final verdict/ })).toBeVisible();
   await expect(page.getByRole("region", { name: /Act two/ })).toContainText("Still worth it");
 });
 
@@ -104,15 +212,15 @@ for (const [name, status, detail, shown] of [
 
 test("a failed debate shows its error message", async ({ page }) => {
   await mockApi(page, [debate({ status: "failed", error: "None of the experts could be reached." })]);
-  await page.goto(`/debate/${ID}`);
+  await page.goto(`/debate/${ID}/transcript`);
   await expect(page.locator("main").getByRole("alert")).toContainText("None of the experts could be reached.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
 });
 
 test("following one expert folds the others", async ({ page }) => {
   await mockApi(page, [completed]);
-  await page.goto(`/debate/${ID}`);
-  await page.getByRole("button", { name: /^Engineer/ }).click();
+  await page.goto(`/debate/${ID}/transcript`);
+  await page.getByRole("button", { name: /Engineer.*for/ }).click();
   await expect(page.getByText("Walkers will pay")).toHaveCount(0);
   await expect(page.getByText("GPS is hard")).toBeVisible();
 });
@@ -133,8 +241,8 @@ test("the theme choice is remembered", async ({ page }) => {
 test("works on a phone: no sideways scroll, history in a drawer", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockApi(page, [completed]);
-  await page.goto(`/debate/${ID}`);
-  await expect(page.getByRole("region", { name: "Final verdict" })).toBeVisible();
+  await page.goto(`/debate/${ID}/transcript`);
+  await expect(page.getByRole("region", { name: /Final verdict/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Open history" }).click();
   await expect(page.getByRole("dialog", { name: "History" }).getByRole("link", { name: "New debate" })).toBeVisible();
@@ -147,7 +255,7 @@ test("source links keep a readable width on a laptop", async ({ page }) => {
   }] }] }]);
   for (const width of [1024, 1280, 1366, 1600]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto(`/debate/${ID}`);
+    await page.goto(`/debate/${ID}/transcript`);
     const box = await page.getByRole("complementary", { name: "Sales sources" }).boundingBox();
     expect(box!.width, `at ${width}px`).toBeGreaterThanOrEqual(140);
   }
@@ -168,8 +276,8 @@ test("a paused debate can be finished", async ({ page }) => {
     const state = resumed ? completed : paused;
     return route.fulfill({ headers: cors, json: path.endsWith(ID) ? state : [state] });
   });
-  await page.goto(`/debate/${ID}`);
+  await page.goto(`/debate/${ID}/transcript`);
   await expect(page.getByText("Walkers will pay")).toBeVisible();
   await page.getByRole("button", { name: "Finish this debate" }).click();
-  await expect(page.getByRole("region", { name: "Final verdict" })).toContainText("Build a small pilot");
+  await expect(page.getByRole("region", { name: /Final verdict/ })).toContainText("Build a small pilot");
 });

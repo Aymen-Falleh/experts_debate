@@ -112,6 +112,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://debate:debate@postgres:5432/debate
       LANGFUSE_HOST: http://langfuse-web:3000
+      VOICE_URL: http://voice:8000
       # raise for an eval run: RATE_LIMIT_DEBATES_PER_IP_PER_HOUR=50 docker compose up -d moderator
       RATE_LIMIT_DEBATES_PER_IP_PER_HOUR: ${RATE_LIMIT_DEBATES_PER_IP_PER_HOUR:-5}
       AGENT_MARKETING_URL: http://agent-marketing:8000
@@ -125,6 +126,14 @@ services:
     build: {context: frontend, network: host, args: {NEXT_PUBLIC_API_URL: "http://localhost:8100"}}
     depends_on: [moderator]
     ports: ["127.0.0.1:3200:3200"]
+
+  # ---- Voices: local speech, nothing is sent out. The room plays silently without it. ----
+  voice:
+    build: {context: ., dockerfile: services/voice/Dockerfile, network: host}
+    env_file: .env
+    volumes: [voice_cache:/cache]
+    environment: {VOICE_THREADS: "4"}
+    cpu_shares: 512  # below the rest, so recording lines does not starve the app
 
   # ---- MCP tool servers ----
   mcp-link-reader:
@@ -221,6 +230,7 @@ services:
 
 volumes:
   app_pg:
+  voice_cache:
   lf_pg:
   lf_ch:
   lf_minio:

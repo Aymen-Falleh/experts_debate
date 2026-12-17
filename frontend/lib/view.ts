@@ -1,8 +1,10 @@
-import type { AgentMsg, ApiDebate, ApiGrounding, ApiPosition, DebateView, Source, Stance, Status, StreamEvent } from "./types";
+import type { AgentMsg, ApiDebate, ApiGrounding, ApiPosition, DebateView, Decision, Source, Stance, Status, StreamEvent } from "./types";
 
 export const TOTAL_ROUNDS = 2;
 
 export const STANCE_WORD: Record<Stance, string> = { support: "for", mixed: "mixed", oppose: "against" };
+
+export const DECISION: Record<Decision, string> = { go: "Go", go_with_changes: "Go, with changes", no_go: "Don't build it" };
 
 /** Pages an expert looked at. Debates saved before sources existed only have raw tool text. */
 function toSources(used: ApiGrounding[] | null | undefined): Source[] {
@@ -25,7 +27,7 @@ function toMsg(m: {
     availability: m.availability ?? "ok",
     content: m.content ?? "",
     stance: m.position?.stance ?? null,
-    reasons: m.position?.reasons ?? [],
+    reasons: (m.position?.reasons ?? []).map((r) => (typeof r === "string" ? { text: r, source: null } : r)),
     researched: (m.grounding_used?.length ?? 0) > 0,
     sources: toSources(m.grounding_used),
     model: m.position?.model ?? null,
@@ -40,23 +42,30 @@ export function fromApi(d: ApiDebate): DebateView {
     status: d.status,
     selected: d.selected_agents,
     rounds: d.rounds.map((r) => ({ round: r.round, messages: r.messages.map(toMsg) })),
+    scenes: d.scenes ?? [],
     verdict:
       d.verdict != null
         ? { verdict: d.verdict, confidence: d.verdict_confidence ?? 0, dissent_summary: d.dissent_summary ?? "",
-            points: d.verdict_points ?? [], model: d.verdict_model ?? null }
+            decision: d.decision ?? null, first_test: d.first_test ?? null, points: d.verdict_points ?? [], model: d.verdict_model ?? null }
         : null,
     error: d.error,
   };
 }
 
 export function emptyView(id: string, idea = ""): DebateView {
-  return { id, idea, links: [], status: "queued", selected: [], rounds: [], verdict: null, error: null };
+  return { id, idea, links: [], status: "queued", selected: [], rounds: [], scenes: [], verdict: null, error: null };
 }
 
 /** Folds one SSE event into the view, so the transcript grows live before anything is persisted. */
 export function applyEvent(v: DebateView, e: StreamEvent): DebateView {
   if (e.type === "status") return { ...v, status: e.status };
   if (e.type === "done") return { ...v, status: e.status, error: e.error };
+  if (e.scenes?.length) {
+    // Replace, not append: a reconnected stream replays earlier events.
+    const fresh = new Set(e.scenes.map((s) => s.round));
+    const scenes = [...v.scenes.filter((s) => !fresh.has(s.round)), ...e.scenes].sort((a, b) => a.round - b.round);
+    v = { ...v, scenes };
+  }
   if (e.node === "select_agents") return { ...v, selected: e.selected ?? v.selected };
   if (e.node === "synthesize") return { ...v, verdict: e.verdict ?? v.verdict };
   if (e.node === "call_agent" && e.agent && e.round) {

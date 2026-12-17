@@ -1,6 +1,7 @@
 id: sales
 display_name: Sales
 focus: Judge willingness to pay, sales-cycle feasibility and pricing sanity. Say who signs the check.
+research: real prices of comparable products or services; how similar businesses charge and what buyers complain about; evidence that this customer pays
 skill:
   id: pricing-and-sales-feasibility
   name: Pricing and Sales Feasibility

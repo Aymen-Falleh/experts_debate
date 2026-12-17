@@ -15,7 +15,9 @@ class StubLLM:
     def with_structured_output(self, schema, **_kwargs):
         def _call(prompt_value):
             self.seen = prompt_value.to_string()
-            return schema(stance="support", summary=self.summary, reasons=["a"], confidence=0.7)
+            return schema(
+                stance="support", summary=self.summary, reasons=[{"text": "a"}], confidence=0.7
+            )
 
         return RunnableLambda(_call)
 

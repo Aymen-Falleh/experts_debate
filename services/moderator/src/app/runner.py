@@ -11,6 +11,7 @@ from app.db import Debate
 from app.events import EventBus
 from app.graph import DebateError, DebatePaused, Deps, build_graph, still_to_answer
 from app.scoring import compute_scores, publish_scores
+from app.voice import VoiceClient
 from experts_shared.tracing import build_run_config
 
 log = logging.getLogger(__name__)
@@ -41,12 +42,22 @@ def _describe(node: str, update: dict[str, Any] | None) -> dict[str, Any] | None
         )
     elif node == "synthesize":
         ev["verdict"] = update.get("verdict")
+        ev["scenes"] = update.get("scenes", [])
+    elif node == "write_scene":
+        ev["scenes"] = update.get("scenes", [])
     return ev
 
 
 class DebateRunner:
-    def __init__(self, deps: Deps, checkpointer: Any = None, bus: EventBus | None = None) -> None:
+    def __init__(
+        self,
+        deps: Deps,
+        checkpointer: Any = None,
+        bus: EventBus | None = None,
+        voice: VoiceClient | None = None,
+    ) -> None:
         self.deps = deps
+        self.voice = voice
         self.bus = bus or EventBus()
         self.set_checkpointer(checkpointer)
 
@@ -58,6 +69,8 @@ class DebateRunner:
         self, debate_id: uuid.UUID, idea: str, links: list[str], *, resume: bool = False
     ) -> None:
         repo, did = self.deps.repo, str(debate_id)
+        if self.voice:
+            self.voice.warm()
         await repo.set_status(debate_id, "running")
         self.bus.publish(did, {"type": "status", "status": "running"})
         cfg = build_run_config(debate_id=did, run_name="debate")
@@ -65,6 +78,7 @@ class DebateRunner:
         status, error = "completed", None
         selected: list[str] = []
         results: list[dict[str, Any]] = []
+        scenes: list[dict[str, Any]] = []
         verdict: dict[str, Any] | None = None
         try:
             if resume:
@@ -78,6 +92,8 @@ class DebateRunner:
                 for r in saved.get("results", []):
                     results.append(r)
                     self._publish(did, "call_agent", {"results": [r]})
+                if scenes := list(saved.get("scenes", [])):
+                    self._publish(did, "write_scene", {"scenes": scenes})
                 verdict = saved.get("verdict")
                 if verdict:
                     self._publish(did, "synthesize", {"verdict": verdict})
@@ -91,6 +107,11 @@ class DebateRunner:
             initial = None if resume else {"debate_id": did, "idea": idea, "links": links}
             async for chunk in self.graph.astream(initial, cfg, stream_mode="updates"):
                 for node, update in chunk.items():
+                    if staged := (update or {}).get("scenes"):
+                        scenes.extend(staged)
+                        await repo.save_scenes(debate_id, scenes)
+                        if self.voice:
+                            self.voice.prepare(staged)
                     self._publish(did, node, update)
                     if node == "select_agents":
                         selected = (update or {}).get("selected", [])
@@ -108,7 +129,9 @@ class DebateRunner:
             # details stay in the log; `error` is shown to the user
             error = str(exc) if isinstance(exc, DebateError) else GENERIC_ERROR
             try:
-                await repo.save_progress(debate_id, selected=selected, results=results)
+                await repo.save_progress(
+                    debate_id, selected=selected, results=results, scenes=scenes
+                )
             except Exception:  # the status matters more than the partial transcript
                 log.exception("could not save partial debate", extra={"debate_id": did})
             await repo.set_status(debate_id, status, error=error)

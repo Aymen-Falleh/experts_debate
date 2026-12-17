@@ -28,7 +28,14 @@ class FlakyLLM:
                     response=httpx.Response(400, request=req),
                     body=None,
                 )
-            return Verdict(verdict="ok", confidence=0.5, dissent_summary="none", points=[])
+            return Verdict(
+                decision="go",
+                verdict="ok",
+                first_test="t",
+                confidence=0.5,
+                dissent_summary="none",
+                points=[],
+            )
 
         return RunnableLambda(run)
 
@@ -60,7 +67,7 @@ def test_format_hint_is_added_to_the_system_message() -> None:
 def test_format_hint_describes_enums_lists_and_ranges() -> None:
     hint = format_hint(Position)
     assert '"stance": one of "support", "oppose", "mixed"' in hint
-    assert '"reasons": list (1-3 items, each string)' in hint
+    assert '"reasons": list (1-4 items, each object' in hint
     assert '"confidence": number from 0 to 1' in hint
     assert '"marketing"' in format_hint(Selection)
 
@@ -74,5 +81,7 @@ def test_list_fields_come_last() -> None:
 
 def test_format_hint_describes_lists_of_objects() -> None:
     hint = format_hint(Verdict)
-    assert '"points": list (0-6 items, each object with keys "side": one of "pro", "con"' in hint
+    assert (
+        '"points": list (0-12 items, each object with keys "side": one of "reason", "pro"' in hint
+    )
     assert "$ref" not in hint

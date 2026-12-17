@@ -7,12 +7,12 @@ import type { DebateView } from "@/lib/types";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/new" }));
 
-const base: DebateView = { id: "d", idea: "Dog walking app", links: [], status: "completed", selected: ["engineer", "product"], rounds: [], verdict: null, error: null };
+const base: DebateView = { id: "d", idea: "Dog walking app", links: [], status: "completed", selected: ["engineer", "product"], rounds: [], scenes: [], verdict: null, error: null };
 const debated: DebateView = {
   ...base,
   rounds: [
     { round: 1, messages: [
-      { agent: "engineer", availability: "ok", content: "Feasible with effort", stance: "support", reasons: ["Maps APIs exist"] },
+      { agent: "engineer", availability: "ok", content: "Feasible with effort", stance: "support", reasons: [{ text: "Maps APIs exist", source: null }] },
       { agent: "product", availability: "unavailable", content: "" },
     ] },
     { round: 2, messages: [
@@ -33,8 +33,8 @@ describe("DebateThread", () => {
     const verdict = screen.getByRole("region", { name: "Final verdict" });
     expect(verdict).toHaveTextContent("72% confidence");
     expect(verdict).toHaveTextContent("GPS risk");
-    expect(within(verdict).getByRole("heading", { name: "Pros" }).nextSibling).toHaveTextContent("People pay for trust Engineer");
-    expect(within(verdict).getByRole("heading", { name: "Cons" }).nextSibling).toHaveTextContent("Battery drain Engineer");
+    expect(within(verdict).getByRole("heading", { name: "Pros" }).nextSibling).toHaveTextContent("People pay for trust Engineer, own judgement");
+    expect(within(verdict).getByRole("heading", { name: "Cons" }).nextSibling).toHaveTextContent("Battery drain Engineer, own judgement");
     expect(verdict).toHaveTextContent("Lowered because Product never answered.");
   });
 
@@ -49,12 +49,12 @@ describe("DebateThread", () => {
       { agent: "engineer", availability: "ok" as const, content: "Hard" }, { agent: "product", availability: "ok" as const, content: "Easy" },
     ] }] };
     render(<DebateThread view={view} />);
-    fireEvent.click(screen.getByRole("button", { name: /^Product/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Product/ }));
     expect(screen.queryByText("Hard")).not.toBeInTheDocument();
     expect(screen.getByText("Easy")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show everyone" }));
     expect(screen.getByText("Hard")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Product/ })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /Product/ })).toHaveFocus();
   });
 
   it("shows who is still preparing while live", () => {
