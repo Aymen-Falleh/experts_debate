@@ -16,7 +16,7 @@ flowchart LR
   M --> PG[(Postgres)]
   M & A -.traces/scores.-> LF[Langfuse]
 ```
-More diagrams (graph, sequence, data flow): [`docs/architecture.md`](docs/architecture.md) · observability and evals: [`docs/observability.md`](docs/observability.md) · decisions: [`docs/decisions/`](docs/decisions/) · test results: [`docs/qa-report.md`](docs/qa-report.md) and [`docs/eval-report.md`](docs/eval-report.md) · build checklist: [`docs/mvp-plan.md`](docs/mvp-plan.md).
+**Full architecture with diagrams** (services, A2A between moderator and experts, MCP tools, the graph, failover, voices, frontend, data model): [`docs/architecture.md`](docs/architecture.md) · observability and evals: [`docs/observability.md`](docs/observability.md) · decisions: [`docs/decisions/`](docs/decisions/) · test results: [`docs/qa-report.md`](docs/qa-report.md) and [`docs/eval-report.md`](docs/eval-report.md) · build checklist: [`docs/mvp-plan.md`](docs/mvp-plan.md).
 
 ![The panel researching an idea](docs/img/thinking.jpg)
 | | |
