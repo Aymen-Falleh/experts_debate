@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]  # branches are covered by pull_request; running both doubled registry pulls
   pull_request:
+  workflow_dispatch:
 jobs:
   lint:
     runs-on: ubuntu-latest

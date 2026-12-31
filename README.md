@@ -1,4 +1,4 @@
-# experts_debate
+# Experts Debate
 
 Bring a startup idea into the war room. Up to five AI experts research it on the web, argue about it face to face in a 3D room, and the moderator ends with a decision you can act on: go, go with changes, or don't, with sourced pros and cons, what to fix and what to test first.
 
@@ -16,7 +16,7 @@ flowchart LR
   M --> PG[(Postgres)]
   M & A -.traces/scores.-> LF[Langfuse]
 ```
-**Full architecture with diagrams** (services, A2A between moderator and experts, MCP tools, the graph, failover, voices, frontend, data model): [`docs/architecture.md`](docs/architecture.md) · observability and evals: [`docs/observability.md`](docs/observability.md) · decisions: [`docs/decisions/`](docs/decisions/) · test results: [`docs/qa-report.md`](docs/qa-report.md) and [`docs/eval-report.md`](docs/eval-report.md) · build checklist: [`docs/mvp-plan.md`](docs/mvp-plan.md).
+**Full architecture with diagrams** (services, A2A between moderator and experts, MCP tools, the graph, failover, voices, frontend, data model): [`docs/architecture.md`](docs/architecture.md) · observability and evals: [`docs/observability.md`](docs/observability.md) · decisions: [`docs/decisions/`](docs/decisions/) · test results: [`docs/qa-report.md`](docs/qa-report.md) and [`docs/eval-report.md`](docs/eval-report.md).
 
 ![The panel researching an idea](docs/img/thinking.jpg)
 | | |
@@ -59,7 +59,7 @@ Compose builds use the host network (`build.network: host`) because Docker bridg
 7. **synthesize** → decision, reasons, pros, cons, fixes, a first test and the best counter-argument. Confidence is capped by missing experts and by how many reasons have a source.
 8. The room follows progress over **SSE** and plays each line with a local **voice** that also drives the lips. The transcript shows everything in writing.
 
-## Design decisions (the interview version)
+## Design decisions
 - **A2A for agent↔agent, MCP for agent↔tools.** Different problems: A2A lets the moderator discover and call autonomous peers by their published capabilities; MCP gives any agent a standard way to use tools. Selection reads skills from live cards, so adding a skill needs no moderator change.
 - **LangGraph for the moderator** because the flow has state, parallel fan-out, a loop over rounds, and needs **checkpointing**: a crash mid-debate resumes from Postgres without re-calling finished agents (tested).
 - **One specialist codebase, five role configs.** Same container, `AGENT_ROLE` picks prompt/skills/card; still five independent A2A servers.
@@ -86,4 +86,7 @@ evals/                  idea set, LLM-judge runner, prompt sync
 No accounts (history is per-browser); debates run in-process (after a restart, unfinished ones under an hour old resume automatically from their checkpoint); image upload is accepted by the API but not yet used by agents; `read_url` has a small DNS-rebinding window between validation and connect; Langfuse needs ~3 GB RAM. Voices are English only, take about 0.4 GB, and record at roughly the speed of speech, so clicking faster than they talk can play a line with subtitles only. A source link shows where a claim comes from; it does not prove the claim. Post-MVP ideas: Auth.js + per-user limits, Celery/Redis worker, public deploy, human-in-the-loop interrupts.
 
 ## Credits
-Characters and acted clips: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), see [`frontend/public/cast/LICENSES.md`](frontend/public/cast/LICENSES.md). Voices: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). Motion: GSAP (its own free licence).
+Characters and acted clips: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), see [`frontend/public/cast/LICENSES.md`](frontend/public/cast/LICENSES.md). Voices: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). Motion: GSAP (its own free license).
+
+## License
+[MIT](LICENSE). The characters, voices and libraries above keep their own licenses.
